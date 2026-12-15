@@ -1,0 +1,183 @@
+//! What the start screen looks like at one moment: the big r and cursor in
+//! half-block pixels, the name `ruvi` as plain text with its cursor, and the
+//! tagline. Every color is a view style, so the theme picks the real colors.
+
+use serde::Serialize;
+
+/// One big cell of the icon: terminal columns, and pixels down (two per row).
+const BIG_COLS: usize = 8;
+const BIG_PIXELS: usize = 16;
+/// The icon is two big cells side by side: the r, then the cursor.
+const ICON_COLS: usize = 2 * BIG_COLS;
+const ICON_ROWS: usize = BIG_PIXELS / 2;
+
+/// The brand guide's r on the icon grid ('#': text color).
+const R_GLYPH: [&str; BIG_PIXELS] = [
+    "........", "........", "........", "........", "........", "........", ".######.", ".##..##.",
+    ".##...#.", ".##.....", ".##.....", ".##.....", "........", "........", "........", "........",
+];
+/// The cursor's foot: the V facet in the dark brand color ('d'); every other
+/// pixel of the cursor is the brand color.
+const V_FOOT: [&str; 4] = ["d......d", "dd....dd", "ddd..ddd", "dddddddd"];
+
+/// The name, typed letter by letter under the icon.
+pub const NAME: &str = "ruvi";
+/// Columns before the name: the name (not its cursor) sits under the icon's
+/// middle, like the brand guide's start screen.
+const NAME_LEFT: usize = (ICON_COLS - NAME.len()) / 2;
+/// Columns before the tagline: its longest phrase is centered under the icon.
+const TAGLINE_LEFT: usize = 1;
+
+const FULL: &str = "█";
+const UPPER: &str = "▀";
+const LOWER: &str = "▄";
+
+/// How the cursor looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cursor {
+    /// Dark: the blink's off half.
+    Hidden,
+    /// The terminal's plain block.
+    Plain,
+    /// Ruvi's cursor, with the V facet at its foot. A one-cell cursor cannot
+    /// show the V, so the small cursor under the icon stays a plain block.
+    Faceted,
+}
+
+/// The start screen at one moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screen {
+    /// Letters of [`NAME`] typed so far.
+    pub typed: usize,
+    pub cursor: Cursor,
+    /// The tagline as it reads now, or `None` when it is turned off.
+    pub tagline: Option<String>,
+}
+
+/// One span of a view line (`:help plugin-api`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Span {
+    pub text: String,
+    pub style: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bg: Option<&'static str>,
+}
+
+/// A pixel of the icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Px {
+    Background,
+    Text,
+    Brand,
+    BrandDark,
+}
+
+impl Px {
+    const fn style(self) -> &'static str {
+        match self {
+            Self::Background | Self::Text => "normal",
+            Self::Brand => "brand",
+            Self::BrandDark => "brand-dark",
+        }
+    }
+}
+
+impl Screen {
+    /// The view's lines, every frame the same height so nothing moves.
+    #[must_use]
+    pub fn lines(&self, tagline_style: &'static str) -> Vec<Vec<Span>> {
+        let pixels = self.icon_pixels();
+        let mut lines: Vec<Vec<Span>> = (0..ICON_ROWS)
+            .map(|row| half_blocks(&pixels[2 * row], &pixels[2 * row + 1]))
+            .collect();
+        lines.push(Vec::new());
+        lines.push(self.name_line());
+        if let Some(tagline) = &self.tagline {
+            lines.push(Vec::new());
+            lines.push(vec![span(
+                format!("{}{tagline}", " ".repeat(TAGLINE_LEFT)),
+                tagline_style,
+                None,
+            )]);
+        }
+        lines
+    }
+
+    /// The icon follows the name: before the r is typed, the big cursor sits
+    /// where the r will go; the big r shows up with the small one.
+    fn icon_pixels(&self) -> Vec<[Px; ICON_COLS]> {
+        let mut pixels = vec![[Px::Background; ICON_COLS]; BIG_PIXELS];
+        let cursor_at = if self.typed == 0 {
+            0
+        } else {
+            paint(&mut pixels, 0, &R_GLYPH);
+            BIG_COLS
+        };
+        if self.cursor != Cursor::Hidden {
+            for row in &mut pixels {
+                row[cursor_at..cursor_at + BIG_COLS].fill(Px::Brand);
+            }
+        }
+        if self.cursor == Cursor::Faceted {
+            paint(&mut pixels[BIG_PIXELS - V_FOOT.len()..], cursor_at, &V_FOOT);
+        }
+        pixels
+    }
+
+    fn name_line(&self) -> Vec<Span> {
+        let mut line = vec![span(
+            format!("{}{}", " ".repeat(NAME_LEFT), &NAME[..self.typed]),
+            "normal",
+            None,
+        )];
+        if self.cursor != Cursor::Hidden {
+            line.push(span(FULL.to_owned(), Px::Brand.style(), None));
+        }
+        line
+    }
+}
+
+/// Paints `art` (`#` text, `d` dark brand, anything else left as it is) on
+/// `pixels` from column `left`.
+fn paint(pixels: &mut [[Px; ICON_COLS]], left: usize, art: &[&str]) {
+    for (row, art_row) in pixels.iter_mut().zip(art) {
+        for (col, mark) in art_row.chars().enumerate() {
+            let px = match mark {
+                '#' => Px::Text,
+                'd' => Px::BrandDark,
+                _ => continue,
+            };
+            row[left + col] = px;
+        }
+    }
+}
+
+/// Two pixel rows as one row of terminal cells, with neighbours of the same
+/// colors merged into one span.
+fn half_blocks(top: &[Px], bottom: &[Px]) -> Vec<Span> {
+    let mut line: Vec<Span> = Vec::new();
+    for (&up, &down) in top.iter().zip(bottom) {
+        let cell = match (up, down) {
+            (Px::Background, Px::Background) => span(" ".to_owned(), "normal", None),
+            (up, down) if up == down => span(FULL.to_owned(), up.style(), None),
+            (up, Px::Background) => span(UPPER.to_owned(), up.style(), None),
+            (Px::Background, down) => span(LOWER.to_owned(), down.style(), None),
+            (up, down) => span(UPPER.to_owned(), up.style(), Some(down.style())),
+        };
+        match line.last_mut() {
+            Some(last) if last.style == cell.style && last.bg == cell.bg => {
+                last.text.push_str(&cell.text);
+            }
+            _ => line.push(cell),
+        }
+    }
+    line
+}
+
+fn span(text: String, style: &'static str, bg: Option<&'static str>) -> Span {
+    Span { text, style, bg }
+}
+
+#[cfg(test)]
+#[path = "art_tests.rs"]
+mod tests;

@@ -1,0 +1,117 @@
+//! The plugin's settings, from its `[plugin.config]` table in Ruvi's
+//! `config.toml`. Every key is optional; the defaults are the brand guide's
+//! timings.
+
+use serde::Deserialize;
+use serde_json::Value;
+
+/// Shortest and longest accepted time, in milliseconds.
+const MIN_MS: u64 = 1;
+const MAX_MS: u64 = 10_000;
+/// Most blinks with the V before the cursor stays lit.
+const MAX_BLINKS: u32 = 20;
+
+/// Styles a tagline may use: the view styles of Ruvi's plugin API, each one a
+/// key of the active theme (`:help plugin-api`).
+pub const STYLES: &[&str] = &[
+    "normal",
+    "title",
+    "muted",
+    "accent",
+    "key",
+    "ok",
+    "warn",
+    "error",
+    "info",
+    "brand",
+    "brand-dark",
+];
+
+/// Timings and switches of the start screen.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    /// Time per letter while the name `ruvi` is typed.
+    pub type_ms: u64,
+    /// How long the cursor stays lit, and then dark, in one blink.
+    pub blink_ms: u64,
+    /// How long the cursor stays lit just before the name is typed.
+    pub start_ms: u64,
+    /// Blinks with the V after the first plain blink; then the cursor stays
+    /// lit, so an idle Ruvi uses no CPU.
+    pub blinks: u32,
+    /// Shows the tagline (`made by rue` ... `made with love`).
+    pub tagline: bool,
+    /// Time per letter while the tagline is typed.
+    pub tagline_type_ms: u64,
+    /// Time per letter while the tagline is erased.
+    pub tagline_erase_ms: u64,
+    /// How long a finished phrase stays before it is erased.
+    pub tagline_hold_ms: u64,
+    /// View style of the tagline; its color comes from the theme.
+    pub tagline_style: String,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            type_ms: 140,
+            blink_ms: 530,
+            start_ms: 300,
+            blinks: 3,
+            tagline: true,
+            tagline_type_ms: 90,
+            tagline_erase_ms: 45,
+            tagline_hold_ms: 900,
+            tagline_style: "muted".to_owned(),
+        }
+    }
+}
+
+impl Config {
+    /// Reads the `config` object Ruvi sends in `initialize`. A bad table
+    /// gives the defaults and a message for the user.
+    #[must_use]
+    pub fn from_value(value: &Value) -> (Self, Option<String>) {
+        match Self::deserialize(value)
+            .map_err(|err| err.to_string())
+            .and_then(Self::checked)
+        {
+            Ok(config) => (config, None),
+            Err(err) => (
+                Self::default(),
+                Some(format!("bad [plugin.config]: {err}; using the defaults")),
+            ),
+        }
+    }
+
+    fn checked(self) -> Result<Self, String> {
+        let times = [
+            ("type_ms", self.type_ms),
+            ("blink_ms", self.blink_ms),
+            ("start_ms", self.start_ms),
+            ("tagline_type_ms", self.tagline_type_ms),
+            ("tagline_erase_ms", self.tagline_erase_ms),
+            ("tagline_hold_ms", self.tagline_hold_ms),
+        ];
+        for (key, ms) in times {
+            if !(MIN_MS..=MAX_MS).contains(&ms) {
+                return Err(format!("{key} must be {MIN_MS} to {MAX_MS}"));
+            }
+        }
+        if self.blinks > MAX_BLINKS {
+            return Err(format!("blinks must be 0 to {MAX_BLINKS}"));
+        }
+        if !STYLES.contains(&self.tagline_style.as_str()) {
+            return Err(format!(
+                "tagline_style must be one of {}",
+                STYLES.join(", ")
+            ));
+        }
+        Ok(self)
+    }
+}
+
+#[cfg(test)]
+#[path = "config_tests.rs"]
+mod tests;

@@ -1,0 +1,29 @@
+# Manifest read by Ruvi (`:help plugin-api`).
+
+[plugin]
+name        = "ruvi-home"
+version     = "0.1.0"
+protocol    = 1
+description = "The ruvi start screen: the icon and name, shown when Ruvi starts without a file"
+
+[run]
+# Where Ruvi puts the release executable, which is also where
+# `cargo build --release` puts it when you work on the plugin itself.
+command = ["target/release/ruvi-home"]
+
+# One gzipped executable per platform on each GitHub release, listed in the
+# release's SHA256SUMS (`:help plugin-release`). Built by
+# .github/workflows/release.yml, which checks this table against its builds.
+[release.assets]
+x86_64-linux  = "ruvi-home-x86_64-linux.gz"
+aarch64-linux = "ruvi-home-aarch64-linux.gz"
+x86_64-macos  = "ruvi-home-x86_64-macos.gz"
+aarch64-macos = "ruvi-home-aarch64-macos.gz"
+
+[activation]
+# Ruvi starts the plugin itself when `home = "ruvi-home"` (`:help home`).
+startup = false
+
+[permissions]
+# ui: the home view.
+request = ["ui"]

@@ -1,0 +1,31 @@
+[package]
+name = "ruvi-home"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.89"
+description = "The ruvi start screen: the ruvi icon and name, drawn as a home plugin for the Ruvi editor"
+repository = "https://github.com/Rue0612/ruvi-home"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+# Clippy's stricter best practices (same policy as Ruvi, AGENTS.md rule 11).
+pedantic = { level = "warn", priority = -1 }
+# This crate is a binary, not a published library.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# Function length limit (AGENTS.md rule 9); the threshold is in clippy.toml.
+too_many_lines = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

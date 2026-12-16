@@ -8,7 +8,7 @@ fn total_ms(frames: &[Frame]) -> u64 {
 
 #[test]
 fn the_animation_ends_with_the_lit_faceted_cursor_after_ruvi_and_love() {
-    let frames = frames(&Config::default());
+    let frames = frames(&Config::default(), false);
     let last = frames.last().unwrap();
     assert_eq!(last.ms, None, "the last frame stays for good");
     assert!(frames[..frames.len() - 1].iter().all(|f| f.ms.is_some()));
@@ -20,7 +20,7 @@ fn the_animation_ends_with_the_lit_faceted_cursor_after_ruvi_and_love() {
 #[test]
 fn the_name_starts_with_two_blinks_then_types_one_letter_per_type_ms() {
     let config = Config::default();
-    let frames = frames(&config);
+    let frames = frames(&config, false);
     let screens: Vec<(usize, Cursor, Option<u64>)> = frames
         .iter()
         .take(6)
@@ -42,7 +42,7 @@ fn the_name_starts_with_two_blinks_then_types_one_letter_per_type_ms() {
 #[test]
 fn the_v_shows_from_the_second_blink_on() {
     let config = Config::default();
-    let cursors: Vec<Cursor> = frames(&config)
+    let cursors: Vec<Cursor> = frames(&config, false)
         .iter()
         .filter(|f| f.screen.typed == NAME.len())
         .map(|f| f.screen.cursor)
@@ -62,7 +62,7 @@ fn the_v_shows_from_the_second_blink_on() {
 fn the_tagline_types_erases_and_stops_on_love() {
     let config = Config::default();
     let mut seen: Vec<String> = Vec::new();
-    for frame in frames(&config) {
+    for frame in frames(&config, false) {
         let text = frame.screen.tagline.unwrap();
         if seen.last() != Some(&text) {
             seen.push(text);
@@ -90,7 +90,7 @@ fn the_tagline_types_erases_and_stops_on_love() {
 #[test]
 fn the_tagline_waits_until_the_name_is_typed() {
     let config = Config::default();
-    let frames = frames(&config);
+    let frames = frames(&config, false);
     let first_letter = frames
         .iter()
         .position(|f| f.screen.tagline.as_deref() == Some("m"))
@@ -109,9 +109,9 @@ fn without_the_tagline_there_is_no_tagline_and_the_name_track_is_the_same() {
         tagline: false,
         ..Config::default()
     };
-    let frames_off = frames(&off);
+    let frames_off = frames(&off, false);
     assert!(frames_off.iter().all(|f| f.screen.tagline.is_none()));
-    let on: Vec<(usize, Cursor)> = frames(&Config::default())
+    let on: Vec<(usize, Cursor)> = frames(&Config::default(), false)
         .iter()
         .map(|f| (f.screen.typed, f.screen.cursor))
         .collect::<Vec<_>>()
@@ -135,7 +135,34 @@ fn timings_come_from_the_config() {
         tagline: false,
         ..Config::default()
     };
-    let frames = frames(&fast);
+    let frames = frames(&fast, false);
     // 2 blinks, the pause, 4 letters, then one plain blink (lit and dark).
     assert_eq!(total_ms(&frames), 20 * 2 + 5 + 10 * 4 + 20 * 2);
+}
+
+#[test]
+fn the_hints_show_up_when_the_cursor_stops_blinking() {
+    let config = Config::default();
+    let frames = frames(&config, true);
+    let first = frames.iter().position(|f| f.screen.hints).unwrap();
+    // Every frame before has the cursor still blinking or the name being
+    // typed; from this frame on the cursor stays lit and the hints stay.
+    assert!(frames[..first].iter().all(|f| !f.screen.hints));
+    assert!(
+        frames[first..]
+            .iter()
+            .all(|f| f.screen.hints && f.screen.cursor == Cursor::Faceted)
+    );
+    let before = &frames[first - 1].screen;
+    assert_eq!(before.cursor, Cursor::Hidden, "the last blink's dark half");
+    assert_eq!(frames.last().unwrap().ms, None);
+}
+
+#[test]
+fn without_hints_no_frame_shows_them() {
+    assert!(
+        frames(&Config::default(), false)
+            .iter()
+            .all(|f| !f.screen.hints)
+    );
 }

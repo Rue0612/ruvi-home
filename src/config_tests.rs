@@ -9,7 +9,8 @@ fn an_empty_table_gives_the_brand_guide_timings() {
     let (config, problem) = Config::from_value(&json!({}));
     assert_eq!(problem, None);
     assert_eq!(config, Config::default());
-    assert_eq!((config.type_ms, config.blink_ms), (140, 530));
+    assert_eq!((config.type_ms, config.blink_ms), (140, 600));
+    assert_eq!(config.hints, ["help", "Packages", "Harness", "q"]);
     assert!(config.tagline);
 }
 
@@ -33,6 +34,9 @@ fn a_bad_table_falls_back_to_the_defaults_and_says_why() {
         json!({ "blinks": 99 }),
         json!({ "tagline_style": "#ff0000" }),
         json!({ "tagline": "yes" }),
+        json!({ "hint_style": "#ff0000" }),
+        json!({ "hint_key_style": "loud" }),
+        json!({ "hints": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"] }),
     ] {
         let (config, problem) = Config::from_value(&bad);
         assert_eq!(config, Config::default(), "{bad}");
@@ -41,4 +45,17 @@ fn a_bad_table_falls_back_to_the_defaults_and_says_why() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn hints_can_be_turned_off_and_restyled() {
+    let (config, problem) = Config::from_value(&json!({
+        "hints": [], "hint_key_style": "accent", "hint_style": "normal"
+    }));
+    assert_eq!(problem, None);
+    assert!(config.hints.is_empty());
+    assert_eq!(
+        (config.hint_key_style.as_str(), config.hint_style.as_str()),
+        ("accent", "normal")
+    );
 }

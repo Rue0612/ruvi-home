@@ -6,6 +6,7 @@
 mod art;
 mod config;
 mod framing;
+mod hints;
 mod plugin;
 mod timeline;
 

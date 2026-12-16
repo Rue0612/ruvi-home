@@ -6,7 +6,7 @@
 //! few times (with the V from the second blink on) and then stays lit. The
 //! tagline track starts once the name is typed: `made by rue`, erased back to
 //! `made `, `with rust`, erased back to `made with `, then `love`, which
-//! stays.
+//! stays. The command hints show up when the cursor stops blinking.
 
 use crate::art::{Cursor, NAME, Screen};
 use crate::config::Config;
@@ -32,13 +32,23 @@ pub struct Frame {
 /// A track: states with how long each lasts; the last one lasts for good.
 type Track<T> = Vec<(T, u64)>;
 
-/// Every frame of the animation.
+/// Every frame of the animation; `hints` says whether there are command
+/// hints to show once the cursor stops blinking.
 #[must_use]
-pub fn frames(config: &Config) -> Vec<Frame> {
+pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
     let name = name_track(config);
+    // The name track's last state, the lit cursor, starts when the blinking
+    // stops; with no hints they never show, so they add no frame.
+    let still_at = *starts(&name).last().unwrap_or(&0);
+    let hints_track: Track<bool> = if hints {
+        vec![(false, still_at), (true, 0)]
+    } else {
+        vec![(false, 0)]
+    };
     let typed_at = config.blink_ms * 2 + config.start_ms + config.type_ms * len_u64(NAME);
     let tagline = config.tagline.then(|| tagline_track(config, typed_at));
     let mut cuts: Vec<u64> = starts(&name);
+    cuts.extend(starts(&hints_track));
     if let Some(track) = &tagline {
         cuts.extend(starts(track));
     }
@@ -51,6 +61,7 @@ pub fn frames(config: &Config) -> Vec<Frame> {
             typed,
             cursor,
             tagline: tagline.as_ref().map(|t| state_at(t, at).clone()),
+            hints: *state_at(&hints_track, at),
         };
         let ms = cuts.get(index + 1).map(|next| next - at);
         match frames.last_mut() {

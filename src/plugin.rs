@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::config::{Config, STYLES};
+use crate::config::Config;
 use crate::framing::{read_message, write_message};
+use crate::hints::{Hints, ShowParams};
 use crate::timeline::{Frame, frames};
 
 /// Plugin protocol version this plugin speaks.
@@ -50,6 +51,8 @@ struct Plugin<W: Write> {
     playing: Option<Playing>,
     /// The home was shown once; Ruvi never asks twice.
     shown: bool,
+    /// The command hints, from `home/show`.
+    hints: Hints,
 }
 
 /// Runs the plugin on stdin and stdout until Ruvi says `exit` or closes
@@ -78,6 +81,7 @@ pub fn serve<W: Write>(inbox: &Receiver<Value>, out: W) -> io::Result<()> {
         problem: None,
         playing: None,
         shown: false,
+        hints: Hints::default(),
     };
     loop {
         let message = match plugin.playing.as_ref().map(|p| p.due) {
@@ -129,7 +133,10 @@ impl<W: Write> Plugin<W> {
                     )?;
                 }
             }
-            methods::HOME_SHOW => self.show()?,
+            methods::HOME_SHOW => {
+                let params: ShowParams = serde_json::from_value(params).unwrap_or_default();
+                self.show(&params)?;
+            }
             methods::UI_CLOSED => {
                 if params.get("view").and_then(Value::as_u64) == Some(HOME_VIEW) {
                     self.playing = None;
@@ -148,12 +155,18 @@ impl<W: Write> Plugin<W> {
     }
 
     /// Opens the home view with the first frame and starts the clock.
-    fn show(&mut self) -> io::Result<()> {
+    fn show(&mut self, params: &ShowParams) -> io::Result<()> {
         if self.shown {
             return Ok(());
         }
         self.shown = true;
-        let frames = frames(&self.config);
+        self.hints = Hints::new(
+            &self.config.hints,
+            &params.commands,
+            Config::style(&self.config.hint_key_style, "key"),
+            Config::style(&self.config.hint_style, "muted"),
+        );
+        let frames = frames(&self.config, !self.hints.is_empty());
         let view = self.view(&frames[0]);
         self.call(methods::UI_OPEN, &view)?;
         self.playing = frames[0].ms.map(|ms| Playing {
@@ -183,12 +196,8 @@ impl<W: Write> Plugin<W> {
     }
 
     fn view(&self, frame: &Frame) -> Value {
-        let style = STYLES
-            .iter()
-            .find(|style| **style == self.config.tagline_style)
-            .copied()
-            .unwrap_or("muted");
-        json!({ "kind": "home", "lines": frame.screen.lines(style) })
+        let style = Config::style(&self.config.tagline_style, "muted");
+        json!({ "kind": "home", "lines": frame.screen.lines(style, &self.hints) })
     }
 
     fn call(&mut self, method: &str, params: &Value) -> io::Result<()> {

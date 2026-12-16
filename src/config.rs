@@ -10,6 +10,8 @@ const MIN_MS: u64 = 1;
 const MAX_MS: u64 = 10_000;
 /// Most blinks with the V before the cursor stays lit.
 const MAX_BLINKS: u32 = 20;
+/// Most command hints, so the home stays small enough to be drawn.
+const MAX_HINTS: usize = 10;
 
 /// Styles a tagline may use: the view styles of Ruvi's plugin API, each one a
 /// key of the active theme (`:help plugin-api`).
@@ -50,13 +52,23 @@ pub struct Config {
     pub tagline_hold_ms: u64,
     /// View style of the tagline; its color comes from the theme.
     pub tagline_style: String,
+    /// Commands shown as hints under the name once the cursor stops
+    /// blinking, without the `:`. Only those Ruvi says exist show, so a
+    /// plugin's command shows only when that plugin is installed. `[]`
+    /// turns the hints off.
+    pub hints: Vec<String>,
+    /// View style of the hinted commands (`:help`).
+    pub hint_key_style: String,
+    /// View style of the hints' descriptions.
+    pub hint_style: String,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             type_ms: 140,
-            blink_ms: 530,
+            // GTK's cursor blink, lit and then dark.
+            blink_ms: 600,
             start_ms: 300,
             blinks: 3,
             tagline: true,
@@ -64,6 +76,11 @@ impl Default for Config {
             tagline_erase_ms: 45,
             tagline_hold_ms: 900,
             tagline_style: "muted".to_owned(),
+            hints: ["help", "Packages", "Harness", "q"]
+                .map(str::to_owned)
+                .to_vec(),
+            hint_key_style: "key".to_owned(),
+            hint_style: "muted".to_owned(),
         }
     }
 }
@@ -102,13 +119,31 @@ impl Config {
         if self.blinks > MAX_BLINKS {
             return Err(format!("blinks must be 0 to {MAX_BLINKS}"));
         }
-        if !STYLES.contains(&self.tagline_style.as_str()) {
-            return Err(format!(
-                "tagline_style must be one of {}",
-                STYLES.join(", ")
-            ));
+        if self.hints.len() > MAX_HINTS {
+            return Err(format!("hints may list at most {MAX_HINTS} commands"));
+        }
+        let styles = [
+            ("tagline_style", &self.tagline_style),
+            ("hint_key_style", &self.hint_key_style),
+            ("hint_style", &self.hint_style),
+        ];
+        for (key, style) in styles {
+            if !STYLES.contains(&style.as_str()) {
+                return Err(format!("{key} must be one of {}", STYLES.join(", ")));
+            }
         }
         Ok(self)
+    }
+
+    /// The `&'static` view style named `name`, or `fallback` when it is not
+    /// one (never, once [`Config::from_value`] checked it).
+    #[must_use]
+    pub fn style(name: &str, fallback: &'static str) -> &'static str {
+        STYLES
+            .iter()
+            .find(|style| **style == name)
+            .copied()
+            .unwrap_or(fallback)
     }
 }
 

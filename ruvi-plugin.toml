@@ -2,7 +2,7 @@
 
 [plugin]
 name        = "ruvi-home"
-version     = "0.1.0"
+version     = "0.1.1"
 protocol    = 1
 description = "The ruvi start screen: the icon and name, shown when Ruvi starts without a file"
 

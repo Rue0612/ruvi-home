@@ -53,7 +53,7 @@ fn hints_can_be_turned_off_and_restyled() {
         "hints": [], "hint_key_style": "accent", "hint_style": "normal"
     }));
     assert_eq!(problem, None);
-    assert!(config.hints.is_empty());
+    assert_eq!(config.hints, [] as [String; 0]);
     assert_eq!(
         (config.hint_key_style.as_str(), config.hint_style.as_str()),
         ("accent", "normal")

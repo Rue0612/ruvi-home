@@ -56,6 +56,5 @@ fn no_commands_from_ruvi_means_no_hints() {
     // An older Ruvi sends `home/show` with `{}`.
     let params: ShowParams = serde_json::from_value(serde_json::json!({})).unwrap();
     let hints = Hints::new(&wanted(&["help"]), &params.commands, "key", "muted");
-    assert!(hints.is_empty());
-    assert_eq!(hints.width, 0);
+    assert_eq!(hints, Hints::default());
 }

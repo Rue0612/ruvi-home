@@ -132,7 +132,7 @@ fn a_bad_config_is_reported_once_and_the_defaults_are_used() {
         notes[0]["params"]["message"]
             .as_str()
             .unwrap()
-            .contains("plugin.config")
+            .contains("plugin.ruvi-home.config")
     );
 }
 

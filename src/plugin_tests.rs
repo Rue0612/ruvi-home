@@ -77,7 +77,7 @@ fn it_answers_initialize_then_draws_the_whole_animation_on_home_show() {
     assert_eq!(opens[0]["params"]["kind"], "home");
     assert_eq!(opens[0]["params"]["lines"].as_array().unwrap().len(), 12);
     let updates = calls(&messages, "ui/update");
-    let expected = frames(&Config::from_value(&fast(true)).0).len() - 1;
+    let expected = frames(&Config::from_value(&fast(true)).0, false).len() - 1;
     assert_eq!(
         updates.len(),
         expected,
@@ -163,4 +163,33 @@ fn the_loop_ends_when_ruvi_closes_the_input() {
     let (sender, _out, handle) = start(&json!({}));
     drop(sender);
     handle.join().unwrap().unwrap();
+}
+
+#[test]
+fn home_show_commands_become_hints_that_show_once_the_blinking_stops() {
+    // `Harness` is in the default `hints` but not in Ruvi's list: that
+    // plugin is not installed, so it gets no hint.
+    let (sender, out, handle) = start(&fast(false));
+    let commands = json!({ "commands": [
+        { "name": "help", "desc": "Open the help" },
+        { "name": "q", "desc": "Quit" }
+    ] });
+    sender.send(notify("home/show", &commands)).unwrap();
+    thread::sleep(Duration::from_millis(500));
+    finish(&sender, handle);
+    let messages = out.messages();
+    let text = |params: &Value| -> String {
+        params["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|line| line.as_array().unwrap().iter())
+            .map(|span| span["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let first = text(&calls(&messages, "ui/open")[0]["params"]);
+    assert!(!first.contains(":help"), "no hints while the cursor blinks");
+    let last = text(&calls(&messages, "ui/update").last().unwrap()["params"]);
+    assert!(last.contains(":help") && last.contains("Open the help") && last.contains(":q"));
+    assert!(!last.contains("Harness"));
 }

@@ -1,8 +1,11 @@
 //! What the start screen looks like at one moment: the big r and cursor in
 //! half-block pixels, the name `ruvi` as plain text with its cursor, and the
-//! tagline. Every color is a view style, so the theme picks the real colors.
+//! tagline, then the command hints. Every color is a view style, so the
+//! theme picks the real colors.
 
 use serde::Serialize;
+
+use crate::hints::Hints;
 
 /// One big cell of the icon: terminal columns, and pixels down (two per row).
 const BIG_COLS: usize = 8;
@@ -52,6 +55,9 @@ pub struct Screen {
     pub cursor: Cursor,
     /// The tagline as it reads now, or `None` when it is turned off.
     pub tagline: Option<String>,
+    /// The command hints are showing (they come once the cursor stops
+    /// blinking).
+    pub hints: bool,
 }
 
 /// One span of a view line (`:help plugin-api`).
@@ -83,9 +89,13 @@ impl Px {
 }
 
 impl Screen {
-    /// The view's lines, every frame the same height so nothing moves.
+    /// The view's lines, every frame the same height and width so nothing
+    /// moves: Ruvi centers the block by its widest line, so hidden hints
+    /// are rows of spaces as wide as the shown ones.
     #[must_use]
-    pub fn lines(&self, tagline_style: &'static str) -> Vec<Vec<Span>> {
+    pub fn lines(&self, tagline_style: &'static str, hints: &Hints) -> Vec<Vec<Span>> {
+        let icon_left = hints.width.saturating_sub(ICON_COLS) / 2;
+        let hints_left = ICON_COLS.saturating_sub(hints.width) / 2;
         let pixels = self.icon_pixels();
         let mut lines: Vec<Vec<Span>> = (0..ICON_ROWS)
             .map(|row| half_blocks(&pixels[2 * row], &pixels[2 * row + 1]))
@@ -99,6 +109,21 @@ impl Screen {
                 tagline_style,
                 None,
             )]);
+        }
+        for line in &mut lines {
+            indent(line, icon_left);
+        }
+        if !hints.is_empty() {
+            lines.push(Vec::new());
+            for row in &hints.rows {
+                let mut line = if self.hints {
+                    row.clone()
+                } else {
+                    vec![span(" ".repeat(hints.width), "normal", None)]
+                };
+                indent(&mut line, hints_left);
+                lines.push(line);
+            }
         }
         lines
     }
@@ -134,6 +159,13 @@ impl Screen {
             line.push(span(FULL.to_owned(), Px::Brand.style(), None));
         }
         line
+    }
+}
+
+/// Moves `line` right by `columns` (an empty line stays empty).
+fn indent(line: &mut Vec<Span>, columns: usize) {
+    if columns > 0 && !line.is_empty() {
+        line.insert(0, span(" ".repeat(columns), "normal", None));
     }
 }
 

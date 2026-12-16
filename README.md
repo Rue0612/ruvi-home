@@ -55,7 +55,7 @@ allow   = ["ui"]
 
 [plugin.ruvi-home.config]
 type_ms          = 140      # per letter of "ruvi"
-blink_ms         = 530      # the cursor is lit, then dark, this long in each blink
+blink_ms         = 600      # the cursor is lit, then dark, this long in each blink (GTK's pace)
 start_ms         = 300      # the cursor's last pause before "ruvi" is typed
 blinks           = 3        # blinks with the V before the cursor stays lit (0 to 20)
 tagline          = true     # false hides the tagline
@@ -63,9 +63,16 @@ tagline_type_ms  = 90       # per letter typed
 tagline_erase_ms = 45       # per letter erased
 tagline_hold_ms  = 900      # a finished phrase stays this long before it is erased
 tagline_style    = "muted"  # a view style; the theme gives its color
+hints            = ["help", "Packages", "Harness", "q"]  # command hints; [] turns them off
+hint_key_style   = "key"    # style of the commands (`:help`)
+hint_style       = "muted"  # style of their descriptions
 ```
 
-Times are milliseconds, from 1 to 10000. `tagline_style` is one of `normal`,
+`hints` lists up to 10 commands, without the `:`. A hint shows only when
+Ruvi says the command exists, so `:Harness` shows only when `ruvi-harness`
+is installed; its description is the one `:` completion shows.
+
+Times are milliseconds, from 1 to 10000. The styles are each one of `normal`,
 `title`, `muted`, `accent`, `key`, `ok`, `warn`, `error`, `info`, `brand` or
 `brand-dark` (`:help plugin-api` in Ruvi). If the table has a mistake, Ruvi
 shows a warning once and the plugin uses the defaults.
@@ -84,9 +91,14 @@ shows a warning once and the plugin uses the defaults.
   the V, so the small cursor stays a plain block.
 - **The tagline:** types `made by rue`, erases back to `made `, types
   `with rust`, erases back to `made with `, types `love`, and stops there.
+- **The hints:** once the cursor stops blinking, a few commands show under
+  the tagline, like Neovim's intro: `:help`, `:Packages`, `:Harness` (when
+  installed) and `:q`, each with what it does.
 
-The home needs 16 columns and 12 rows (10 without the tagline); in a smaller
-window Ruvi does not draw it.
+The home needs 16 columns and 12 rows (10 without the tagline), plus one
+row and one more per hint, as wide as the widest hint (about 35 columns and
+16 rows with the default hints and no `ruvi-harness`); in a smaller window
+Ruvi does not draw it.
 
 ## Platforms
 

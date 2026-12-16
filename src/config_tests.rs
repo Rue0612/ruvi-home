@@ -1,4 +1,4 @@
-//! Reading `[plugin.config]`.
+//! Reading `[plugin.ruvi-home.config]`.
 
 use serde_json::json;
 
@@ -37,7 +37,7 @@ fn a_bad_table_falls_back_to_the_defaults_and_says_why() {
         let (config, problem) = Config::from_value(&bad);
         assert_eq!(config, Config::default(), "{bad}");
         assert!(
-            problem.is_some_and(|p| p.contains("plugin.config")),
+            problem.is_some_and(|p| p.contains("plugin.ruvi-home.config")),
             "{bad}"
         );
     }

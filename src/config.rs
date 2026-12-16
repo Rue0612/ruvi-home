@@ -1,10 +1,12 @@
-//! The plugin's settings, from its `[plugin.config]` table in Ruvi's
+//! The plugin's settings, from its `[plugin.ruvi-home.config]` table in Ruvi's
 //! `config.toml`. Every key is optional; the defaults are the brand guide's
 //! timings.
 
 use serde::Deserialize;
 use serde_json::Value;
 
+/// Where these settings live in Ruvi's `config.toml`, as error messages name it.
+const CONFIG_TABLE: &str = "plugin.ruvi-home.config";
 /// Shortest and longest accepted time, in milliseconds.
 const MIN_MS: u64 = 1;
 const MAX_MS: u64 = 10_000;
@@ -80,7 +82,7 @@ impl Config {
             Ok(config) => (config, None),
             Err(err) => (
                 Self::default(),
-                Some(format!("bad [plugin.config]: {err}; using the defaults")),
+                Some(format!("bad [{CONFIG_TABLE}]: {err}; using the defaults")),
             ),
         }
     }

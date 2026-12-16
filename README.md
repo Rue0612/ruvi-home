@@ -29,8 +29,7 @@ do. To add it to a `config.toml` you already have:
 ```toml
 home = "ruvi-home"
 
-[[plugin]]
-name    = "ruvi-home"
+[plugin.ruvi-home]
 url     = "https://github.com/Rue0612/ruvi-home"
 version = "0.1"
 allow   = ["ui"]
@@ -49,13 +48,12 @@ Every setting is optional and goes in the plugin's `config` table. The
 defaults are the timings of the ruvi brand guide:
 
 ```toml
-[[plugin]]
-name    = "ruvi-home"
+[plugin.ruvi-home]
 url     = "https://github.com/Rue0612/ruvi-home"
 version = "0.1"
 allow   = ["ui"]
 
-[plugin.config]
+[plugin.ruvi-home.config]
 type_ms          = 140      # per letter of "ruvi"
 blink_ms         = 530      # the cursor is lit, then dark, this long in each blink
 start_ms         = 300      # the cursor's last pause before "ruvi" is typed

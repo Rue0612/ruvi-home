@@ -110,6 +110,7 @@ Releases ship executables for Linux (x86_64 and aarch64, static) and macOS
 ```sh
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items
 cargo test --locked
 cargo deny --locked check
 ```
@@ -128,6 +129,24 @@ signed tag such as `v0.2.0`. `.github/workflows/release.yml` runs the full CI,
 builds the four executables listed in `[release.assets]`, checks that the
 tag matches both versions and that every listed asset was built, and
 publishes them with `SHA256SUMS` on the GitHub release.
+
+### Release profile & binary size
+
+`ruvi-home` keeps its dependency graph minimal (`serde` and `serde_json` only;
+11 locked external crates, 0 duplicates) and compiles release assets with a
+size-focused `[profile.release]` (`lto = "fat"`, `codegen-units = 1`,
+`opt-level = "z"`, `panic = "abort"`, `strip = "symbols"`):
+
+- **`lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`:** maximize
+  cross-crate dead-code elimination and strip symbol tables from shipped
+  executables.
+- **`opt-level = "z"`:** minimizes code size without affecting user-visible
+  responsiveness, because animation frames are precomputed once on `home/show`
+  and drawn on timer intervals.
+- **`panic = "abort"`:** drops unwinding tables; safe because `ruvi-home` has
+  **zero production `impl Drop` implementations** and owns no terminal or
+  external resources that rely on stack unwinding (Ruvi owns the terminal).
+  Revisit this setting if a production `Drop` guard is ever introduced.
 
 ## Transparency & Sponsorship
 

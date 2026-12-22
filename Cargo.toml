@@ -26,6 +26,16 @@ missing_panics_doc = "allow"
 too_many_lines = "warn"
 
 [profile.release]
-lto = "thin"
+# Size-focused release profile for a minimal, I/O-bound plugin executable:
+# - `lto = "fat"` + `codegen-units = 1` maximize cross-crate dead-code elimination.
+# - `opt-level = "z"` optimizes for binary size (frames are precomputed once and
+#   driven by timers, not CPU-bound).
+# - `panic = "abort"` omits unwinding tables; safe because `ruvi-home` has zero
+#   production `impl Drop` implementations and owns no terminal or external state
+#   requiring stack unwinding. Revisit if a production `Drop` guard is ever added.
+# - `strip = "symbols"` strips symbol tables from shipped binaries.
+lto = "fat"
 codegen-units = 1
 strip = "symbols"
+panic = "abort"
+opt-level = "z"

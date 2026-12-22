@@ -20,6 +20,8 @@ pub const PROTOCOL_VERSION: u32 = 1;
 const METHOD_NOT_FOUND: i64 = -32601;
 /// The home view's id (`:help plugin-api`, "Home screen").
 const HOME_VIEW: u64 = 0;
+/// Maximum unread JSON-RPC frames buffered between stdin and the main loop.
+const MAX_PENDING_RPC_FRAMES: usize = 64;
 
 mod methods {
     pub const INITIALIZE: &str = "initialize";
@@ -58,7 +60,7 @@ struct Plugin<W: Write> {
 /// Runs the plugin on stdin and stdout until Ruvi says `exit` or closes
 /// stdin.
 pub fn run() -> io::Result<()> {
-    let (sender, inbox) = mpsc::channel();
+    let (sender, inbox) = mpsc::sync_channel(MAX_PENDING_RPC_FRAMES);
     // A thread reads stdin so the main loop can wait for the next frame and
     // for Ruvi's messages at the same time.
     thread::spawn(move || {

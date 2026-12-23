@@ -16,7 +16,8 @@ The start screen of [Ruvi](https://github.com/Rue0612/ruvi). The cursor blinks, 
 The start screen is a plugin, not a part of Ruvi, so it's your choice:
 
 - **Don't want it?** Set `home = ""`, and Ruvi opens on an empty file. Do it if you don't like animations, or want nothing extra running.
-- **Want your own?** Any plugin can draw the start screen. Write one and put its name in `home`. The steps are in `:help plugin-api`, under "Home screen", and this repository is a working example.
+- **Want another?** Any plugin can be the home: put its name in `home`. One day that could be [ruvi-harness](https://github.com/Rue0612/ruvi-harness), opening straight on your agents. It has no home screen yet.
+- **Want your own?** Write a plugin that draws one. The steps are in `:help plugin-api`, under "Home screen", and this repository is a working example.
 
 If you keep this one:
 

@@ -13,11 +13,16 @@ The start screen of [Ruvi](https://github.com/Rue0612/ruvi). The cursor blinks, 
 
 ## Why ruvi-home?
 
-- **Never slows Ruvi down.** Ruvi draws its first frame before any plugin starts.
-- **0% CPU when idle.** Once the animation ends, it sends nothing.
-- **Out of your way.** It never takes the keyboard. Type, open a file or enter Insert mode, and it's gone.
-- **Your theme's colors.** The plugin never picks one itself.
-- **Just a plugin.** Change it, swap it for another home, or turn it off.
+The start screen is a plugin, not a part of Ruvi, so it's your choice:
+
+- **Don't want it?** Set `home = ""`, and Ruvi opens on an empty file. Do it if you don't like animations, or want nothing extra running.
+- **Want your own?** Any plugin can draw the start screen. Write one and put its name in `home`. The steps are in `:help plugin-api`, under "Home screen", and this repository is a working example.
+
+If you keep this one:
+
+- **It doesn't get in the way.** It never takes the keyboard. Type, open a file or enter Insert mode, and it's gone.
+- **It stops by itself.** Ruvi draws its first frame before it starts, and once the animation ends it sends nothing.
+- **It uses your theme's colors.**
 
 ## Install
 
@@ -32,7 +37,7 @@ version = "0.1"
 allow   = ["ui"]
 ```
 
-`home = ""` turns the start screen off. Releases have binaries for Linux and macOS, x86_64 and aarch64.
+To remove it, set `home = ""` and delete the `[plugin.ruvi-home]` table, so Ruvi doesn't download it. Releases have binaries for Linux and macOS, x86_64 and aarch64.
 
 ## Configuration
 

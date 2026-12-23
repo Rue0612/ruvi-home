@@ -38,6 +38,8 @@ version = "0.1"
 allow   = ["ui"]
 ```
 
+On macOS, and on Linux with neither Landlock nor bubblewrap, Ruvi has no sandbox for plugins. The home then starts only with `allow_unsandboxed = true` in its table (`:help allow_unsandboxed`).
+
 To remove it, set `home = ""` and delete the `[plugin.ruvi-home]` table, so Ruvi doesn't download it. Releases have binaries for Linux and macOS, x86_64 and aarch64.
 
 ## Configuration

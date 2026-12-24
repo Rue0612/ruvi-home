@@ -131,6 +131,54 @@ fn reduced_motion_and_no_color_env_vars_skip_animation() {
 }
 
 #[test]
+fn animate_false_config_opens_final_frame_with_hints_and_no_updates() {
+    let mut ruvi = FakeRuvi::start(&[]);
+    ruvi.send(
+        &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": 1, "ruviVersion": "0.1.0", "name": "ruvi-home",
+        "granted": ["ui"], "dataDir": "/tmp", "config": { "animate": false } } }),
+    );
+    assert_eq!(ruvi.read()["result"]["protocolVersion"], 1);
+    ruvi.send(&json!({ "jsonrpc": "2.0", "method": "initialized" }));
+    ruvi.send(
+        &json!({ "jsonrpc": "2.0", "method": "home/show", "params": {
+        "cols": 80,
+        "rows": 22,
+        "commands": [
+            { "name": "help", "desc": "Open the help" },
+            { "name": "Harness", "desc": "Start and manage coding agents" }
+        ]
+    } }),
+    );
+
+    let open = ruvi.read();
+    assert_eq!(open["method"], "ui/open");
+    let lines = open["params"]["lines"].as_array().unwrap();
+    let tagline_line: String = lines[11]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap())
+        .collect();
+    assert!(
+        tagline_line.ends_with(" made with love"),
+        "{tagline_line:?}"
+    );
+    let joined: String = lines
+        .iter()
+        .flat_map(|l| l.as_array().unwrap().iter())
+        .map(|s| s["text"].as_str().unwrap())
+        .collect();
+    assert!(joined.contains(":help") && joined.contains(":Harness"));
+    ruvi.send(&json!({ "jsonrpc": "2.0", "id": open["id"], "result": { "view": 0 } }));
+
+    ruvi.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "shutdown" }));
+    assert_eq!(ruvi.read()["id"], 2, "no ui/update should be sent");
+    ruvi.send(&json!({ "jsonrpc": "2.0", "method": "exit" }));
+    assert!(ruvi.child.wait().unwrap().success());
+}
+
+#[test]
 fn version_and_help_work_without_ruvi() {
     let bin = env!("CARGO_BIN_EXE_ruvi-home");
     let version = Command::new(bin).arg("--version").output().unwrap();

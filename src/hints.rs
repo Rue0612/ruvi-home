@@ -6,11 +6,14 @@
 use serde::Deserialize;
 
 use crate::art::Span;
+use crate::width::{display_width, truncate_to_width};
 
 /// What the user types before a command.
 const PROMPT: &str = ":";
 /// Columns between the command column and the descriptions.
 const GAP: usize = 2;
+/// Safe fallback maximum column width when Ruvi omits viewport `cols`.
+pub const DEFAULT_MAX_WIDTH: usize = 76;
 
 /// One command Ruvi lists in `home/show`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -22,9 +25,14 @@ pub struct Command {
 
 /// `home/show`'s params. An older Ruvi sends `{}`: no commands, no hints.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ShowParams {
     #[serde(default)]
     pub commands: Vec<Command>,
+    #[serde(default)]
+    pub cols: Option<u16>,
+    #[serde(default)]
+    pub rows: Option<u16>,
 }
 
 /// The hints as rows of one block, every row the same width.
@@ -36,34 +44,69 @@ pub struct Hints {
 
 impl Hints {
     /// The commands of `wanted` that are in `commands`, in `wanted`'s order:
-    /// the command in `key_style`, its description in `text_style`.
+    /// the command in `key_style`, its description in `text_style`, capped to
+    /// `max_width` terminal columns.
     #[must_use]
     pub fn new(
         wanted: &[String],
         commands: &[Command],
         key_style: &'static str,
         text_style: &'static str,
+        max_width: usize,
     ) -> Self {
+        if max_width == 0 {
+            return Self::default();
+        }
         let found: Vec<(String, &str)> = wanted
             .iter()
             .filter_map(|name| {
                 let command = commands.iter().find(|c| &c.name == name)?;
-                Some((format!("{PROMPT}{name}"), command.desc.as_str()))
+                let key = truncate_to_width(&format!("{PROMPT}{name}"), max_width);
+                Some((key, command.desc.as_str()))
             })
             .collect();
-        let key_width = found.iter().map(|(key, _)| columns(key)).max().unwrap_or(0);
-        let width = found
+        if found.is_empty() {
+            return Self::default();
+        }
+        let key_width = found
             .iter()
-            .map(|(_, desc)| key_width + GAP + columns(desc))
+            .map(|(key, _)| display_width(key))
             .max()
             .unwrap_or(0);
-        let rows = found
+        let desc_budget = max_width.saturating_sub(key_width + GAP);
+        if desc_budget == 0 {
+            let rows = found
+                .into_iter()
+                .map(|(key, _)| {
+                    let after = key_width - display_width(&key);
+                    let mut row = vec![span(key, key_style)];
+                    if after > 0 {
+                        row.push(span(" ".repeat(after), text_style));
+                    }
+                    row
+                })
+                .collect();
+            return Self {
+                rows,
+                width: key_width,
+            };
+        }
+        let formatted: Vec<(String, String)> = found
+            .into_iter()
+            .map(|(key, desc)| (key, truncate_to_width(desc, desc_budget)))
+            .collect();
+        let width = formatted
+            .iter()
+            .map(|(_, desc)| key_width + GAP + display_width(desc))
+            .max()
+            .unwrap_or(0);
+        let rows = formatted
             .into_iter()
             .map(|(key, desc)| {
                 // Spaces after the command line the descriptions up; spaces
                 // after the description give every row the block's width.
-                let before = key_width + GAP - columns(&key);
-                let after = width - key_width - GAP - columns(desc);
+                let before = key_width + GAP - display_width(&key);
+                let after = width - key_width - GAP - display_width(&desc);
                 let text = format!("{}{desc}{}", " ".repeat(before), " ".repeat(after));
                 vec![span(key, key_style), span(text, text_style)]
             })
@@ -84,10 +127,6 @@ fn span(text: String, style: &'static str) -> Span {
         style,
         bg: None,
     }
-}
-
-fn columns(text: &str) -> usize {
-    text.chars().count()
 }
 
 #[cfg(test)]

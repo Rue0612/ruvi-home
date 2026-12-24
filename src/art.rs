@@ -88,21 +88,37 @@ impl Px {
     }
 }
 
+/// Rows taken by the core brand mark: the icon, a blank line, and the name.
+const CORE_ROWS: usize = ICON_ROWS + 2;
+/// Rows added by the tagline: a blank line and the tagline itself.
+const TAGLINE_ROWS: usize = 2;
+
 impl Screen {
     /// The view's lines, every frame the same height and width so nothing
     /// moves: Ruvi centers the block by its widest line, so hidden hints
     /// are rows of spaces as wide as the shown ones.
+    ///
+    /// When `max_rows` cannot fit every section, the tagline is omitted first
+    /// and then the hints so the icon and name remain visible.
     #[must_use]
-    pub fn lines(&self, tagline_style: &'static str, hints: &Hints) -> Vec<Vec<Span>> {
-        let icon_left = hints.width.saturating_sub(ICON_COLS) / 2;
-        let hints_left = ICON_COLS.saturating_sub(hints.width) / 2;
+    pub fn lines(
+        &self,
+        tagline_style: &'static str,
+        hints: &Hints,
+        max_rows: Option<usize>,
+    ) -> Vec<Vec<Span>> {
+        let (show_tagline, show_hints) =
+            fit_sections(self.tagline.is_some(), hints.rows.len(), max_rows);
+        let hints_width = if show_hints { hints.width } else { 0 };
+        let icon_left = hints_width.saturating_sub(ICON_COLS) / 2;
+        let hints_left = ICON_COLS.saturating_sub(hints_width) / 2;
         let pixels = self.icon_pixels();
         let mut lines: Vec<Vec<Span>> = (0..ICON_ROWS)
             .map(|row| half_blocks(&pixels[2 * row], &pixels[2 * row + 1]))
             .collect();
         lines.push(Vec::new());
         lines.push(self.name_line());
-        if let Some(tagline) = &self.tagline {
+        if show_tagline && let Some(tagline) = &self.tagline {
             lines.push(Vec::new());
             lines.push(vec![span(
                 format!("{}{tagline}", " ".repeat(TAGLINE_LEFT)),
@@ -113,7 +129,7 @@ impl Screen {
         for line in &mut lines {
             indent(line, icon_left);
         }
-        if !hints.is_empty() {
+        if show_hints {
             lines.push(Vec::new());
             for row in &hints.rows {
                 let mut line = if self.hints {
@@ -159,6 +175,28 @@ impl Screen {
             line.push(span(FULL.to_owned(), Px::Brand.style(), None));
         }
         line
+    }
+}
+
+/// Chooses which optional sections (`tagline`, `hints`) fit inside `max_rows`:
+/// omit the tagline first, then the hints, so the icon and name stay visible.
+const fn fit_sections(
+    has_tagline: bool,
+    hint_count: usize,
+    max_rows: Option<usize>,
+) -> (bool, bool) {
+    let has_hints = hint_count > 0;
+    let Some(limit) = max_rows else {
+        return (has_tagline, has_hints);
+    };
+    let tagline_rows = if has_tagline { TAGLINE_ROWS } else { 0 };
+    let hints_rows = if has_hints { 1 + hint_count } else { 0 };
+    if CORE_ROWS + tagline_rows + hints_rows <= limit {
+        (has_tagline, has_hints)
+    } else if has_hints && CORE_ROWS + hints_rows <= limit {
+        (false, true)
+    } else {
+        (false, false)
     }
 }
 

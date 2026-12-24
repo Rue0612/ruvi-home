@@ -9,6 +9,8 @@ use serde_json::Value;
 const CONFIG_TABLE: &str = "plugin.ruvi-home.config";
 /// Shortest and longest accepted time, in milliseconds.
 const MIN_MS: u64 = 1;
+/// Shortest accepted blink half-cycle, in milliseconds (< 3 Hz flash rate).
+const MIN_BLINK_MS: u64 = 167;
 const MAX_MS: u64 = 10_000;
 /// Most blinks with the V before the cursor stays lit.
 const MAX_BLINKS: u32 = 20;
@@ -54,15 +56,16 @@ pub struct Config {
     pub tagline_hold_ms: u64,
     /// View style of the tagline; its color comes from the theme.
     pub tagline_style: String,
-    /// Commands shown as hints under the name once the cursor stops
-    /// blinking, without the `:`. Only those Ruvi says exist show, so a
-    /// plugin's command shows only when that plugin is installed. `[]`
-    /// turns the hints off.
+    /// Commands shown as hints under the name, without the `:`. Only those
+    /// Ruvi says exist show, so a plugin's command shows only when that plugin
+    /// is installed. `[]` turns the hints off.
     pub hints: Vec<String>,
     /// View style of the hinted commands (`:help`).
     pub hint_key_style: String,
     /// View style of the hints' descriptions.
     pub hint_style: String,
+    /// Skips the animation and shows the finished screen right away.
+    pub reduced_motion: bool,
 }
 
 impl Default for Config {
@@ -72,17 +75,18 @@ impl Default for Config {
             // GTK's cursor blink, lit and then dark.
             blink_ms: 600,
             start_ms: 300,
-            blinks: 3,
+            blinks: 1,
             tagline: true,
-            tagline_type_ms: 90,
-            tagline_erase_ms: 45,
-            tagline_hold_ms: 900,
+            tagline_type_ms: 55,
+            tagline_erase_ms: 30,
+            tagline_hold_ms: 400,
             tagline_style: "muted".to_owned(),
             hints: ["help", "Packages", "Harness", "q"]
                 .map(str::to_owned)
                 .to_vec(),
             hint_key_style: "key".to_owned(),
             hint_style: "muted".to_owned(),
+            reduced_motion: false,
         }
     }
 }
@@ -107,7 +111,6 @@ impl Config {
     fn checked(self) -> Result<Self, String> {
         let times = [
             ("type_ms", self.type_ms),
-            ("blink_ms", self.blink_ms),
             ("start_ms", self.start_ms),
             ("tagline_type_ms", self.tagline_type_ms),
             ("tagline_erase_ms", self.tagline_erase_ms),
@@ -117,6 +120,9 @@ impl Config {
             if !(MIN_MS..=MAX_MS).contains(&ms) {
                 return Err(format!("{key} must be {MIN_MS} to {MAX_MS}"));
             }
+        }
+        if !(MIN_BLINK_MS..=MAX_MS).contains(&self.blink_ms) {
+            return Err(format!("blink_ms must be {MIN_BLINK_MS} to {MAX_MS}"));
         }
         if self.blinks > MAX_BLINKS {
             return Err(format!("blinks must be 0 to {MAX_BLINKS}"));

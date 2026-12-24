@@ -129,7 +129,7 @@ fn without_the_tagline_there_is_no_tagline_and_the_name_track_is_the_same() {
 fn timings_come_from_the_config() {
     let fast = Config {
         type_ms: 10,
-        blink_ms: 20,
+        blink_ms: 167,
         start_ms: 5,
         blinks: 0,
         tagline: false,
@@ -137,24 +137,14 @@ fn timings_come_from_the_config() {
     };
     let frames = frames(&fast, false);
     // 2 blinks, the pause, 4 letters, then one plain blink (lit and dark).
-    assert_eq!(total_ms(&frames), 20 * 2 + 5 + 10 * 4 + 20 * 2);
+    assert_eq!(total_ms(&frames), 167 * 2 + 5 + 10 * 4 + 167 * 2);
 }
 
 #[test]
-fn the_hints_show_up_when_the_cursor_stops_blinking() {
+fn the_hints_show_up_immediately_on_frame_zero() {
     let config = Config::default();
     let frames = frames(&config, true);
-    let first = frames.iter().position(|f| f.screen.hints).unwrap();
-    // Every frame before has the cursor still blinking or the name being
-    // typed; from this frame on the cursor stays lit and the hints stay.
-    assert!(frames[..first].iter().all(|f| !f.screen.hints));
-    assert!(
-        frames[first..]
-            .iter()
-            .all(|f| f.screen.hints && f.screen.cursor == Cursor::Faceted)
-    );
-    let before = &frames[first - 1].screen;
-    assert_eq!(before.cursor, Cursor::Hidden, "the last blink's dark half");
+    assert!(frames.iter().all(|f| f.screen.hints));
     assert_eq!(frames.last().unwrap().ms, None);
 }
 
@@ -165,4 +155,48 @@ fn without_hints_no_frame_shows_them() {
             .iter()
             .all(|f| !f.screen.hints)
     );
+}
+
+#[test]
+fn reduced_motion_returns_a_single_static_final_frame() {
+    let config = Config {
+        reduced_motion: true,
+        ..Config::default()
+    };
+    let shown = frames(&config, true);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].ms, None);
+    assert_eq!(shown[0].screen.typed, NAME.len());
+    assert_eq!(shown[0].screen.cursor, Cursor::Faceted);
+    assert_eq!(shown[0].screen.tagline.as_deref(), Some("made with love"));
+    assert!(shown[0].screen.hints);
+
+    let no_tagline = Config {
+        tagline: false,
+        ..config
+    };
+    let hidden = frames(&no_tagline, false);
+    assert_eq!(hidden.len(), 1);
+    assert_eq!(hidden[0].ms, None);
+    assert_eq!(hidden[0].screen.tagline, None);
+    assert!(!hidden[0].screen.hints);
+}
+
+#[test]
+fn slow_configs_are_capped_at_five_seconds_and_end_on_the_final_frame() {
+    let slow = Config {
+        blink_ms: 1_000,
+        blinks: 10,
+        tagline_hold_ms: 3_000,
+        ..Config::default()
+    };
+    let frames = frames(&slow, true);
+    assert_eq!(total_ms(&frames), MAX_DURATION_MS);
+    let last = frames.last().unwrap();
+    assert_eq!(last.ms, None);
+    assert!(frames[..frames.len() - 1].iter().all(|f| f.ms.is_some()));
+    assert_eq!(last.screen.typed, NAME.len());
+    assert_eq!(last.screen.cursor, Cursor::Faceted);
+    assert_eq!(last.screen.tagline.as_deref(), Some("made with love"));
+    assert!(last.screen.hints);
 }

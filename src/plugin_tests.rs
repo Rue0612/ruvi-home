@@ -27,19 +27,26 @@ impl Shared {
     }
 }
 
-/// Fast timings so the whole animation takes a few milliseconds.
+/// Fast valid timings so the whole animation finishes quickly in tests.
 fn fast(tagline: bool) -> Value {
     json!({
-        "type_ms": 1, "blink_ms": 1, "start_ms": 1, "blinks": 1, "tagline": tagline,
+        "type_ms": 1, "blink_ms": 167, "start_ms": 1, "blinks": 0, "tagline": tagline,
         "tagline_type_ms": 1, "tagline_erase_ms": 1, "tagline_hold_ms": 1
     })
 }
 
 fn start(config: &Value) -> (Sender<Value>, Shared, thread::JoinHandle<io::Result<()>>) {
+    start_with(config, || false)
+}
+
+fn start_with(
+    config: &Value,
+    env_reduced_motion: fn() -> bool,
+) -> (Sender<Value>, Shared, thread::JoinHandle<io::Result<()>>) {
     let (sender, inbox) = mpsc::channel();
     let out = Shared::default();
     let writer = out.clone();
-    let handle = thread::spawn(move || serve(&inbox, writer));
+    let handle = thread::spawn(move || serve_with(&inbox, writer, env_reduced_motion));
     let init = json!({ "protocolVersion": 1, "name": "ruvi-home", "granted": ["ui"],
                        "dataDir": "/tmp", "config": config });
     sender
@@ -64,11 +71,22 @@ fn calls<'a>(messages: &'a [Value], method: &str) -> Vec<&'a Value> {
     messages.iter().filter(|m| m["method"] == method).collect()
 }
 
+fn wait_for_updates(out: &Shared, expected: usize) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        if calls(&out.messages(), "ui/update").len() >= expected {
+            return;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn it_answers_initialize_then_draws_the_whole_animation_on_home_show() {
     let (sender, out, handle) = start(&fast(true));
     sender.send(notify("home/show", &json!({}))).unwrap();
-    thread::sleep(Duration::from_millis(500));
+    let expected = frames(&Config::from_value(&fast(true)).0, false).len() - 1;
+    wait_for_updates(&out, expected);
     finish(&sender, handle);
     let messages = out.messages();
     assert_eq!(messages[0]["result"], json!({ "protocolVersion": 1 }));
@@ -77,7 +95,6 @@ fn it_answers_initialize_then_draws_the_whole_animation_on_home_show() {
     assert_eq!(opens[0]["params"]["kind"], "home");
     assert_eq!(opens[0]["params"]["lines"].as_array().unwrap().len(), 12);
     let updates = calls(&messages, "ui/update");
-    let expected = frames(&Config::from_value(&fast(true)).0, false).len() - 1;
     assert_eq!(
         updates.len(),
         expected,
@@ -166,7 +183,7 @@ fn the_loop_ends_when_ruvi_closes_the_input() {
 }
 
 #[test]
-fn home_show_commands_become_hints_that_show_once_the_blinking_stops() {
+fn home_show_commands_become_hints_that_show_immediately() {
     // `Harness` is in the default `hints` but not in Ruvi's list: that
     // plugin is not installed, so it gets no hint.
     let (sender, out, handle) = start(&fast(false));
@@ -175,7 +192,8 @@ fn home_show_commands_become_hints_that_show_once_the_blinking_stops() {
         { "name": "q", "desc": "Quit" }
     ] });
     sender.send(notify("home/show", &commands)).unwrap();
-    thread::sleep(Duration::from_millis(500));
+    let expected = frames(&Config::from_value(&fast(false)).0, true).len() - 1;
+    wait_for_updates(&out, expected);
     finish(&sender, handle);
     let messages = out.messages();
     let text = |params: &Value| -> String {
@@ -188,8 +206,45 @@ fn home_show_commands_become_hints_that_show_once_the_blinking_stops() {
             .collect()
     };
     let first = text(&calls(&messages, "ui/open")[0]["params"]);
-    assert!(!first.contains(":help"), "no hints while the cursor blinks");
+    assert!(first.contains(":help") && first.contains("Open the help") && first.contains(":q"));
+    assert!(!first.contains("Harness"));
     let last = text(&calls(&messages, "ui/update").last().unwrap()["params"]);
     assert!(last.contains(":help") && last.contains("Open the help") && last.contains(":q"));
     assert!(!last.contains("Harness"));
+}
+
+#[test]
+fn reduced_motion_config_and_env_emit_one_static_frame_with_no_updates() {
+    for (config, env_flag) in [
+        (
+            json!({ "reduced_motion": true }),
+            (|| false) as fn() -> bool,
+        ),
+        (json!({}), (|| true) as fn() -> bool),
+    ] {
+        let (sender, out, handle) = start_with(&config, env_flag);
+        sender.send(notify("home/show", &json!({}))).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        finish(&sender, handle);
+        let messages = out.messages();
+        let opens = calls(&messages, "ui/open");
+        assert_eq!(opens.len(), 1);
+        assert_eq!(
+            opens[0]["params"]["lines"][11][0]["text"],
+            " made with love"
+        );
+        assert_eq!(calls(&messages, "ui/update").len(), 0);
+    }
+}
+
+#[test]
+fn reduced_motion_env_flags_match_reduced_motion_and_no_color() {
+    assert!(!reduced_motion_from_env(None, None));
+    assert!(!reduced_motion_from_env(Some(OsStr::new("")), None));
+    assert!(!reduced_motion_from_env(Some(OsStr::new("0")), None));
+    assert!(reduced_motion_from_env(Some(OsStr::new("1")), None));
+    assert!(reduced_motion_from_env(Some(OsStr::new("true")), None));
+    assert!(!reduced_motion_from_env(None, Some(OsStr::new(""))));
+    assert!(reduced_motion_from_env(None, Some(OsStr::new("1"))));
+    assert!(reduced_motion_from_env(None, Some(OsStr::new("0"))));
 }

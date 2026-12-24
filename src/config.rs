@@ -64,6 +64,8 @@ pub struct Config {
     pub hint_key_style: String,
     /// View style of the hints' descriptions.
     pub hint_style: String,
+    /// Plays the startup animation; `false` shows the finished screen at once.
+    pub animate: bool,
     /// Skips the animation and shows the finished screen right away.
     pub reduced_motion: bool,
 }
@@ -86,6 +88,7 @@ impl Default for Config {
                 .to_vec(),
             hint_key_style: "key".to_owned(),
             hint_style: "muted".to_owned(),
+            animate: true,
             reduced_motion: false,
         }
     }

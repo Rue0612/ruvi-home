@@ -216,6 +216,7 @@ fn home_show_commands_become_hints_that_show_immediately() {
 #[test]
 fn reduced_motion_config_and_env_emit_one_static_frame_with_no_updates() {
     for (config, env_flag) in [
+        (json!({ "animate": false }), (|| false) as fn() -> bool),
         (
             json!({ "reduced_motion": true }),
             (|| false) as fn() -> bool,
@@ -235,6 +236,37 @@ fn reduced_motion_config_and_env_emit_one_static_frame_with_no_updates() {
         );
         assert_eq!(calls(&messages, "ui/update").len(), 0);
     }
+}
+
+#[test]
+fn subsequent_home_show_updates_layout_for_resized_viewport() {
+    let (sender, out, handle) = start(&json!({ "animate": false }));
+    let commands = json!([
+        { "name": "help", "desc": "Open the help" },
+        { "name": "Harness", "desc": "x".repeat(150) }
+    ]);
+    sender
+        .send(notify(
+            "home/show",
+            &json!({ "commands": commands, "cols": 80, "rows": 22 }),
+        ))
+        .unwrap();
+    sender
+        .send(notify(
+            "home/show",
+            &json!({ "commands": commands, "cols": 40, "rows": 12 }),
+        ))
+        .unwrap();
+    wait_for_updates(&out, 1);
+    finish(&sender, handle);
+    let messages = out.messages();
+    let opens = calls(&messages, "ui/open");
+    assert_eq!(opens.len(), 1);
+    assert_eq!(opens[0]["params"]["lines"].as_array().unwrap().len(), 15);
+    let updates = calls(&messages, "ui/update");
+    assert_eq!(updates.len(), 1);
+    // At 12 rows, tagline and hints are omitted so the 10-row core remains visible.
+    assert_eq!(updates[0]["params"]["lines"].as_array().unwrap().len(), 10);
 }
 
 #[test]

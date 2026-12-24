@@ -12,6 +12,7 @@ fn an_empty_table_gives_the_brand_guide_timings() {
     assert_eq!((config.type_ms, config.blink_ms), (140, 600));
     assert_eq!(config.hints, ["help", "Packages", "Harness", "q"]);
     assert!(config.tagline);
+    assert!(config.animate);
     assert!(!config.reduced_motion);
 }
 
@@ -19,10 +20,11 @@ fn an_empty_table_gives_the_brand_guide_timings() {
 fn keys_override_the_defaults() {
     let (config, problem) = Config::from_value(&json!({
         "tagline": false, "type_ms": 80, "blinks": 0, "tagline_style": "accent",
-        "blink_ms": 167, "reduced_motion": true
+        "blink_ms": 167, "animate": false, "reduced_motion": true
     }));
     assert_eq!(problem, None);
     assert!(!config.tagline);
+    assert!(!config.animate);
     assert!(config.reduced_motion);
     assert_eq!(
         (config.type_ms, config.blink_ms, config.blinks),
@@ -42,6 +44,7 @@ fn a_bad_table_falls_back_to_the_defaults_and_says_why() {
         json!({ "blinks": 99 }),
         json!({ "tagline_style": "#ff0000" }),
         json!({ "tagline": "yes" }),
+        json!({ "animate": "no" }),
         json!({ "reduced_motion": "yes" }),
         json!({ "hint_style": "#ff0000" }),
         json!({ "hint_key_style": "loud" }),

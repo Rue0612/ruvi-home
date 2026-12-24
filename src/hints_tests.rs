@@ -33,6 +33,7 @@ fn only_listed_commands_that_ruvi_knows_show_in_the_config_order() {
         &commands(),
         "key",
         "muted",
+        DEFAULT_MAX_WIDTH,
     );
     let keys: Vec<&str> = hints.rows.iter().map(|r| r[0].text.as_str()).collect();
     assert_eq!(keys, [":q", ":help"]);
@@ -40,11 +41,17 @@ fn only_listed_commands_that_ruvi_knows_show_in_the_config_order() {
 
 #[test]
 fn descriptions_line_up_and_every_row_has_the_block_width() {
-    let hints = Hints::new(&wanted(&["help", "q"]), &commands(), "key", "muted");
+    let hints = Hints::new(
+        &wanted(&["help", "q"]),
+        &commands(),
+        "key",
+        "muted",
+        DEFAULT_MAX_WIDTH,
+    );
     let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
     assert_eq!(rows[0], ":help  Open the help           ");
     assert_eq!(rows[1], ":q     Close the window or quit");
-    assert!(rows.iter().all(|r| r.chars().count() == hints.width));
+    assert!(rows.iter().all(|r| display_width(r) == hints.width));
     assert_eq!(
         (hints.rows[0][0].style, hints.rows[0][1].style),
         ("key", "muted")
@@ -55,6 +62,71 @@ fn descriptions_line_up_and_every_row_has_the_block_width() {
 fn no_commands_from_ruvi_means_no_hints() {
     // An older Ruvi sends `home/show` with `{}`.
     let params: ShowParams = serde_json::from_value(serde_json::json!({})).unwrap();
-    let hints = Hints::new(&wanted(&["help"]), &params.commands, "key", "muted");
+    assert_eq!((params.cols, params.rows), (None, None));
+    let hints = Hints::new(
+        &wanted(&["help"]),
+        &params.commands,
+        "key",
+        "muted",
+        DEFAULT_MAX_WIDTH,
+    );
     assert_eq!(hints, Hints::default());
+}
+
+#[test]
+fn long_descriptions_truncate_with_ellipsis_to_fit_max_width() {
+    let long_desc = "x".repeat(150);
+    let commands = vec![
+        Command {
+            name: "Packages".to_owned(),
+            desc: "Manage packages".to_owned(),
+        },
+        Command {
+            name: "Harness".to_owned(),
+            desc: long_desc,
+        },
+    ];
+    let hints = Hints::new(
+        &wanted(&["Packages", "Harness"]),
+        &commands,
+        "key",
+        "muted",
+        80,
+    );
+    assert!(hints.width <= 80, "width was {}", hints.width);
+    let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
+    assert!(rows[1].trim_end().ends_with('…'), "row was {:?}", rows[1]);
+    assert!(rows.iter().all(|r| display_width(r) == hints.width));
+}
+
+#[test]
+fn wide_cjk_emoji_and_combining_marks_measure_by_display_width() {
+    let commands = vec![
+        Command {
+            name: "help".to_owned(),
+            desc: "🚀 日本語テスト 한글 ＡＢＣ café\u{0301} extra words here".to_owned(),
+        },
+        Command {
+            name: "q".to_owned(),
+            desc: "Quit".to_owned(),
+        },
+    ];
+    let hints = Hints::new(&wanted(&["help", "q"]), &commands, "key", "muted", 24);
+    assert!(hints.width <= 24, "width was {}", hints.width);
+    let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
+    assert!(rows[0].trim_end().ends_with('…'), "row was {:?}", rows[0]);
+    for row in &rows {
+        assert_eq!(display_width(row), hints.width, "misaligned row: {row:?}");
+    }
+}
+
+#[test]
+fn very_narrow_viewports_never_exceed_max_width() {
+    let hints = Hints::new(&wanted(&["help", "q"]), &commands(), "key", "muted", 6);
+    assert!(hints.width <= 6);
+    for row in &hints.rows {
+        assert_eq!(display_width(&text(row)), hints.width);
+    }
+    let zero = Hints::new(&wanted(&["help"]), &commands(), "key", "muted", 0);
+    assert_eq!(zero, Hints::default());
 }

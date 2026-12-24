@@ -8,10 +8,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ruvi_plugin_sdk::framing::{read_message, write_message};
 use serde_json::{Value, json};
 
 use crate::config::Config;
-use crate::framing::{read_message, write_message};
 use crate::hints::{Hints, ShowParams};
 use crate::timeline::{Frame, frames};
 

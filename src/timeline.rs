@@ -32,16 +32,22 @@ pub struct Frame {
 /// A track: states with how long each lasts; the last one lasts for good.
 type Track<T> = Vec<(T, u64)>;
 
+/// Maximum total duration of the start animation, in milliseconds.
+const MAX_DURATION_MS: u64 = 5_000;
+
 /// Every frame of the animation; `hints` says whether there are command
-/// hints to show once the cursor stops blinking.
+/// hints to show.
 #[must_use]
 pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
+    if config.reduced_motion {
+        return vec![Frame {
+            screen: final_screen(config, hints),
+            ms: None,
+        }];
+    }
     let name = name_track(config);
-    // The name track's last state, the lit cursor, starts when the blinking
-    // stops; with no hints they never show, so they add no frame.
-    let still_at = *starts(&name).last().unwrap_or(&0);
     let hints_track: Track<bool> = if hints {
-        vec![(false, still_at), (true, 0)]
+        vec![(true, 0)]
     } else {
         vec![(false, 0)]
     };
@@ -54,8 +60,12 @@ pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
     }
     cuts.sort_unstable();
     cuts.dedup();
+    let capped = cuts.last().copied().unwrap_or(0) > MAX_DURATION_MS;
     let mut frames: Vec<Frame> = Vec::new();
     for (index, &at) in cuts.iter().enumerate() {
+        if capped && at >= MAX_DURATION_MS {
+            break;
+        }
         let &(typed, cursor) = state_at(&name, at);
         let screen = Screen {
             typed,
@@ -63,15 +73,42 @@ pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
             tagline: tagline.as_ref().map(|t| state_at(t, at).clone()),
             hints: *state_at(&hints_track, at),
         };
-        let ms = cuts.get(index + 1).map(|next| next - at);
-        match frames.last_mut() {
-            Some(last) if last.screen == screen => {
-                last.ms = last.ms.zip(ms).map(|(a, b)| a + b);
-            }
-            _ => frames.push(Frame { screen, ms }),
-        }
+        let ms = if capped {
+            let next = cuts
+                .get(index + 1)
+                .copied()
+                .unwrap_or(MAX_DURATION_MS)
+                .min(MAX_DURATION_MS);
+            Some(next - at)
+        } else {
+            cuts.get(index + 1).map(|next| next - at)
+        };
+        push_frame(&mut frames, screen, ms);
+    }
+    if capped {
+        push_frame(&mut frames, final_screen(config, hints), None);
     }
     frames
+}
+
+fn final_screen(config: &Config, hints: bool) -> Screen {
+    Screen {
+        typed: NAME.len(),
+        cursor: Cursor::Faceted,
+        tagline: config
+            .tagline
+            .then(|| TAGLINE[TAGLINE.len() - 1].to_owned()),
+        hints,
+    }
+}
+
+fn push_frame(frames: &mut Vec<Frame>, screen: Screen, ms: Option<u64>) {
+    match frames.last_mut() {
+        Some(last) if last.screen == screen => {
+            last.ms = last.ms.zip(ms).map(|(a, b)| a + b);
+        }
+        _ => frames.push(Frame { screen, ms }),
+    }
 }
 
 fn name_track(config: &Config) -> Track<(usize, Cursor)> {

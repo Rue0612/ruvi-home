@@ -13,12 +13,17 @@ struct FakeRuvi {
 }
 
 impl FakeRuvi {
-    fn start() -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ruvi-home"))
+    fn start(envs: &[(&str, &str)]) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_ruvi-home"));
+        command
+            .env_remove("REDUCED_MOTION")
+            .env_remove("NO_COLOR")
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
+            .stdout(Stdio::piped());
+        for &(key, value) in envs {
+            command.env(key, value);
+        }
+        let mut child = command.spawn().unwrap();
         let input = child.stdin.take().unwrap();
         let output = BufReader::new(child.stdout.take().unwrap());
         Self {
@@ -59,8 +64,8 @@ impl FakeRuvi {
 
 #[test]
 fn the_binary_draws_the_home_and_stops_on_its_last_frame() {
-    let mut ruvi = FakeRuvi::start();
-    let config = json!({ "type_ms": 5, "blink_ms": 5, "start_ms": 5, "blinks": 1,
+    let mut ruvi = FakeRuvi::start(&[]);
+    let config = json!({ "type_ms": 5, "blink_ms": 167, "start_ms": 5, "blinks": 0,
                          "tagline_type_ms": 2, "tagline_erase_ms": 2, "tagline_hold_ms": 5 });
     ruvi.send(
         &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -98,6 +103,31 @@ fn the_binary_draws_the_home_and_stops_on_its_last_frame() {
     );
     ruvi.send(&json!({ "jsonrpc": "2.0", "method": "exit" }));
     assert!(ruvi.child.wait().unwrap().success());
+}
+
+#[test]
+fn reduced_motion_and_no_color_env_vars_skip_animation() {
+    for env in [[("REDUCED_MOTION", "1")], [("NO_COLOR", "1")]] {
+        let mut ruvi = FakeRuvi::start(&env);
+        ruvi.send(
+            &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": 1, "ruviVersion": "0.1.0", "name": "ruvi-home",
+            "granted": ["ui"], "dataDir": "/tmp", "config": {} } }),
+        );
+        assert_eq!(ruvi.read()["result"]["protocolVersion"], 1);
+        ruvi.send(&json!({ "jsonrpc": "2.0", "method": "initialized" }));
+        ruvi.send(&json!({ "jsonrpc": "2.0", "method": "home/show", "params": {} }));
+
+        let open = ruvi.read();
+        assert_eq!(open["method"], "ui/open");
+        assert_eq!(open["params"]["lines"][11][0]["text"], " made with love");
+        ruvi.send(&json!({ "jsonrpc": "2.0", "id": open["id"], "result": { "view": 0 } }));
+
+        ruvi.send(&json!({ "jsonrpc": "2.0", "id": 2, "method": "shutdown" }));
+        assert_eq!(ruvi.read()["id"], 2, "no ui/update should be sent");
+        ruvi.send(&json!({ "jsonrpc": "2.0", "method": "exit" }));
+        assert!(ruvi.child.wait().unwrap().success());
+    }
 }
 
 #[test]

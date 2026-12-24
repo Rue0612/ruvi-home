@@ -2,6 +2,7 @@
 //! `home/show`, open the home view and play the animation with `ui/update`
 //! until it ends or the home goes away.
 
+use std::ffi::OsStr;
 use std::io::{self, BufReader, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
@@ -55,6 +56,8 @@ struct Plugin<W: Write> {
     shown: bool,
     /// The command hints, from `home/show`.
     hints: Hints,
+    /// Reads whether reduced motion is requested by environment variables.
+    env_reduced_motion: fn() -> bool,
 }
 
 /// Runs the plugin on stdin and stdout until Ruvi says `exit` or closes
@@ -76,6 +79,14 @@ pub fn run() -> io::Result<()> {
 
 /// The main loop, over any message source and output (the tests use this).
 pub fn serve<W: Write>(inbox: &Receiver<Value>, out: W) -> io::Result<()> {
+    serve_with(inbox, out, env_reduced_motion)
+}
+
+fn serve_with<W: Write>(
+    inbox: &Receiver<Value>,
+    out: W,
+    env_reduced_motion: fn() -> bool,
+) -> io::Result<()> {
     let mut plugin = Plugin {
         out,
         next_id: 1,
@@ -84,6 +95,7 @@ pub fn serve<W: Write>(inbox: &Receiver<Value>, out: W) -> io::Result<()> {
         playing: None,
         shown: false,
         hints: Hints::default(),
+        env_reduced_motion,
     };
     loop {
         let message = match plugin.playing.as_ref().map(|p| p.due) {
@@ -168,7 +180,11 @@ impl<W: Write> Plugin<W> {
             Config::style(&self.config.hint_key_style, "key"),
             Config::style(&self.config.hint_style, "muted"),
         );
-        let frames = frames(&self.config, !self.hints.is_empty());
+        let mut config = self.config.clone();
+        if !config.reduced_motion && (self.env_reduced_motion)() {
+            config.reduced_motion = true;
+        }
+        let frames = frames(&config, !self.hints.is_empty());
         let view = self.view(&frames[0]);
         self.call(methods::UI_OPEN, &view)?;
         self.playing = frames[0].ms.map(|ms| Playing {
@@ -216,6 +232,17 @@ impl<W: Write> Plugin<W> {
     fn send(&mut self, message: &Value) -> io::Result<()> {
         write_message(&mut self.out, message)
     }
+}
+
+fn env_reduced_motion() -> bool {
+    let reduced_motion = std::env::var_os("REDUCED_MOTION");
+    let no_color = std::env::var_os("NO_COLOR");
+    reduced_motion_from_env(reduced_motion.as_deref(), no_color.as_deref())
+}
+
+fn reduced_motion_from_env(reduced_motion: Option<&OsStr>, no_color: Option<&OsStr>) -> bool {
+    reduced_motion.is_some_and(|v| !v.is_empty() && v != "0")
+        || no_color.is_some_and(|v| !v.is_empty())
 }
 
 #[cfg(test)]

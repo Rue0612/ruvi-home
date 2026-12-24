@@ -158,6 +158,21 @@ fn without_hints_no_frame_shows_them() {
 }
 
 #[test]
+fn animate_false_returns_a_single_static_final_frame_with_hints() {
+    let config = Config {
+        animate: false,
+        ..Config::default()
+    };
+    let shown = frames(&config, true);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].ms, None);
+    assert_eq!(shown[0].screen.typed, NAME.len());
+    assert_eq!(shown[0].screen.cursor, Cursor::Faceted);
+    assert_eq!(shown[0].screen.tagline.as_deref(), Some("made with love"));
+    assert!(shown[0].screen.hints);
+}
+
+#[test]
 fn reduced_motion_returns_a_single_static_final_frame() {
     let config = Config {
         reduced_motion: true,

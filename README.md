@@ -60,6 +60,8 @@ tagline_style    = "muted"
 hints            = ["help", "Packages", "Harness", "q"]  # up to 10 commands, [] for none
 hint_key_style   = "key"    # the commands
 hint_style       = "muted"  # their descriptions
+animate          = true     # false opens straight on the final static screen
+reduced_motion   = false    # true also skips the animation (or set REDUCED_MOTION=1)
 ```
 
 - Times go from 1 to 10000 ms.

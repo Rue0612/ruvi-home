@@ -1,7 +1,7 @@
 //! Drawing one moment of the start screen.
 
 use super::*;
-use crate::hints::{Command, Hints};
+use crate::hints::{Command, DEFAULT_MAX_WIDTH, Hints};
 
 fn text(line: &[Span]) -> String {
     line.iter().map(|s| s.text.as_str()).collect()
@@ -18,7 +18,7 @@ fn screen(typed: usize, cursor: Cursor) -> Screen {
 
 #[test]
 fn the_finished_screen_has_the_icon_the_name_and_the_tagline() {
-    let lines = screen(4, Cursor::Faceted).lines("muted", &Hints::default());
+    let lines = screen(4, Cursor::Faceted).lines("muted", &Hints::default(), None);
     let rows: Vec<String> = lines.iter().map(|l| text(l)).collect();
     assert_eq!(
         rows,
@@ -42,7 +42,7 @@ fn the_finished_screen_has_the_icon_the_name_and_the_tagline() {
 
 #[test]
 fn the_v_facet_uses_brand_dark_under_brand() {
-    let lines = screen(4, Cursor::Faceted).lines("muted", &Hints::default());
+    let lines = screen(4, Cursor::Faceted).lines("muted", &Hints::default(), None);
     // Rows 6 and 7 hold the cursor's last four pixel rows: the V.
     let row = |index: usize| -> Vec<(&str, Option<&str>, String)> {
         lines[index]
@@ -79,10 +79,10 @@ fn the_v_facet_uses_brand_dark_under_brand() {
 
 #[test]
 fn before_the_r_the_big_cursor_takes_the_rs_place() {
-    let lines = screen(0, Cursor::Plain).lines("muted", &Hints::default());
+    let lines = screen(0, Cursor::Plain).lines("muted", &Hints::default(), None);
     assert_eq!(text(&lines[0]), "████████        ");
     assert_eq!(text(&lines[9]), "      █");
-    let dark = screen(0, Cursor::Hidden).lines("muted", &Hints::default());
+    let dark = screen(0, Cursor::Hidden).lines("muted", &Hints::default(), None);
     assert!(dark[..8].iter().all(|l| text(l).trim().is_empty()));
 }
 
@@ -90,7 +90,7 @@ fn before_the_r_the_big_cursor_takes_the_rs_place() {
 fn every_frame_has_the_same_height_and_the_icon_rows_the_same_width() {
     for typed in 0..=NAME.len() {
         for cursor in [Cursor::Hidden, Cursor::Plain, Cursor::Faceted] {
-            let lines = screen(typed, cursor).lines("muted", &Hints::default());
+            let lines = screen(typed, cursor).lines("muted", &Hints::default(), None);
             assert_eq!(lines.len(), 12);
             for line in &lines[..8] {
                 assert_eq!(text(line).chars().count(), 16);
@@ -101,7 +101,7 @@ fn every_frame_has_the_same_height_and_the_icon_rows_the_same_width() {
         tagline: None,
         ..screen(4, Cursor::Plain)
     };
-    assert_eq!(off.lines("muted", &Hints::default()).len(), 10);
+    assert_eq!(off.lines("muted", &Hints::default(), None).len(), 10);
 }
 
 #[test]
@@ -127,7 +127,13 @@ fn wide_hints() -> Hints {
         name: "Packages".to_owned(),
         desc: "Manage packages".to_owned(),
     }];
-    Hints::new(&["Packages".to_owned()], &commands, "key", "muted")
+    Hints::new(
+        &["Packages".to_owned()],
+        &commands,
+        "key",
+        "muted",
+        DEFAULT_MAX_WIDTH,
+    )
 }
 
 fn width(line: &[Span]) -> usize {
@@ -137,12 +143,12 @@ fn width(line: &[Span]) -> usize {
 #[test]
 fn hidden_hints_keep_the_same_size_so_nothing_moves() {
     let hints = wide_hints();
-    let hidden = screen(4, Cursor::Hidden).lines("muted", &hints);
+    let hidden = screen(4, Cursor::Hidden).lines("muted", &hints, None);
     let shown = Screen {
         hints: true,
         ..screen(4, Cursor::Faceted)
     }
-    .lines("muted", &hints);
+    .lines("muted", &hints, None);
     assert_eq!(hidden.len(), shown.len());
     let widest = |lines: &[Vec<Span>]| lines.iter().map(|l| width(l)).max();
     assert_eq!(widest(&hidden), widest(&shown));
@@ -153,9 +159,56 @@ fn hidden_hints_keep_the_same_size_so_nothing_moves() {
 #[test]
 fn the_icon_stays_centered_over_wider_hints() {
     let hints = wide_hints();
-    let lines = screen(4, Cursor::Faceted).lines("muted", &hints);
+    let lines = screen(4, Cursor::Faceted).lines("muted", &hints, None);
     // 26 columns of hints, 16 of icon: the icon moves 5 columns right.
     assert_eq!(hints.width, 26);
     assert!(text(&lines[0]).starts_with("     "));
     assert_eq!(width(&lines[ICON_ROWS - 1]), 5 + ICON_COLS);
+}
+
+#[test]
+fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
+    let commands = vec![
+        Command {
+            name: "help".to_owned(),
+            desc: "Open the help".to_owned(),
+        },
+        Command {
+            name: "q".to_owned(),
+            desc: "Quit".to_owned(),
+        },
+    ];
+    let hints = Hints::new(
+        &["help".to_owned(), "q".to_owned()],
+        &commands,
+        "key",
+        "muted",
+        80,
+    );
+    let full = Screen {
+        hints: true,
+        ..screen(4, Cursor::Faceted)
+    };
+    // Full height: 10 (core) + 2 (tagline) + 3 (blank + 2 hints) = 15 lines.
+    let all = full.lines("muted", &hints, Some(15));
+    assert_eq!(all.len(), 15);
+    assert!(all.iter().any(|l| text(l).contains("made with love")));
+    assert!(all.iter().any(|l| text(l).contains(":help")));
+
+    // 13 rows: tagline is omitted first, hints remain (10 + 3 = 13 lines).
+    let no_tagline = full.lines("muted", &hints, Some(13));
+    assert_eq!(no_tagline.len(), 13);
+    assert!(
+        !no_tagline
+            .iter()
+            .any(|l| text(l).contains("made with love"))
+    );
+    assert!(no_tagline.iter().any(|l| text(l).contains(":help")));
+
+    // 12 rows: hints are also omitted so core icon + name stay visible (10 lines).
+    let core_only = full.lines("muted", &hints, Some(12));
+    assert_eq!(core_only.len(), 10);
+    assert!(!core_only.iter().any(|l| text(l).contains("made with love")));
+    assert!(!core_only.iter().any(|l| text(l).contains(":help")));
+    assert_eq!(width(&core_only[0]), ICON_COLS);
 }

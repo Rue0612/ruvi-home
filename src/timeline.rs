@@ -39,7 +39,7 @@ const MAX_DURATION_MS: u64 = 5_000;
 /// hints to show.
 #[must_use]
 pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
-    if config.reduced_motion {
+    if !config.animate || config.reduced_motion {
         return vec![Frame {
             screen: final_screen(config, hints),
             ms: None,

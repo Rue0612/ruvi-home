@@ -8,11 +8,12 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ruvi_plugin_sdk::framing::{read_message, write_message};
 use serde_json::{Value, json};
 
+use crate::art::Screen;
 use crate::config::Config;
-use crate::framing::{read_message, write_message};
-use crate::hints::{Hints, ShowParams};
+use crate::hints::{DEFAULT_MAX_WIDTH, Hints, ShowParams};
 use crate::timeline::{Frame, frames};
 
 /// Plugin protocol version this plugin speaks.
@@ -52,10 +53,16 @@ struct Plugin<W: Write> {
     config: Config,
     problem: Option<String>,
     playing: Option<Playing>,
-    /// The home was shown once; Ruvi never asks twice.
+    /// The home was shown once; later `home/show` messages update its viewport.
     shown: bool,
+    /// The home was closed; ignore any late `home/show` messages.
+    closed: bool,
     /// The command hints, from `home/show`.
     hints: Hints,
+    /// Available editor area height from `home/show`, when known.
+    max_rows: Option<usize>,
+    /// The last screen sent to Ruvi, so resizes can re-render immediately.
+    current_screen: Option<Screen>,
     /// Reads whether reduced motion is requested by environment variables.
     env_reduced_motion: fn() -> bool,
 }
@@ -94,7 +101,10 @@ fn serve_with<W: Write>(
         problem: None,
         playing: None,
         shown: false,
+        closed: false,
         hints: Hints::default(),
+        max_rows: None,
+        current_screen: None,
         env_reduced_motion,
     };
     loop {
@@ -129,6 +139,7 @@ impl<W: Write> Plugin<W> {
             // `ui/update` means the home is gone, so stop drawing.
             if message.get("error").is_some() {
                 self.playing = None;
+                self.closed = true;
             }
             return Ok(true);
         };
@@ -154,6 +165,7 @@ impl<W: Write> Plugin<W> {
             methods::UI_CLOSED => {
                 if params.get("view").and_then(Value::as_u64) == Some(HOME_VIEW) {
                     self.playing = None;
+                    self.closed = true;
                 }
             }
             methods::SHUTDOWN => self.answer(id, &Value::Null)?,
@@ -168,24 +180,39 @@ impl<W: Write> Plugin<W> {
         Ok(true)
     }
 
-    /// Opens the home view with the first frame and starts the clock.
+    /// Opens the home view with the first frame and starts the clock, or
+    /// re-renders the current frame when Ruvi sends updated viewport bounds.
     fn show(&mut self, params: &ShowParams) -> io::Result<()> {
-        if self.shown {
+        if self.closed {
             return Ok(());
         }
-        self.shown = true;
+        let max_width = params.cols.map_or(DEFAULT_MAX_WIDTH, usize::from);
+        self.max_rows = params.rows.map(usize::from);
         self.hints = Hints::new(
             &self.config.hints,
             &params.commands,
             Config::style(&self.config.hint_key_style, "key"),
             Config::style(&self.config.hint_style, "muted"),
+            max_width,
         );
+        if self.shown {
+            if let Some(mut screen) = self.current_screen.clone() {
+                screen.hints = !self.hints.is_empty();
+                self.current_screen = Some(screen.clone());
+                let mut update = self.view(&screen);
+                update["view"] = json!(HOME_VIEW);
+                self.call(methods::UI_UPDATE, &update)?;
+            }
+            return Ok(());
+        }
+        self.shown = true;
         let mut config = self.config.clone();
         if !config.reduced_motion && (self.env_reduced_motion)() {
             config.reduced_motion = true;
         }
         let frames = frames(&config, !self.hints.is_empty());
-        let view = self.view(&frames[0]);
+        self.current_screen = Some(frames[0].screen.clone());
+        let view = self.view(&frames[0].screen);
         self.call(methods::UI_OPEN, &view)?;
         self.playing = frames[0].ms.map(|ms| Playing {
             due: Instant::now() + Duration::from_millis(ms),
@@ -202,7 +229,10 @@ impl<W: Write> Plugin<W> {
         };
         playing.at += 1;
         let frame = &playing.frames[playing.at];
-        let mut update = self.view(frame);
+        let mut screen = frame.screen.clone();
+        screen.hints = screen.hints && !self.hints.is_empty();
+        self.current_screen = Some(screen.clone());
+        let mut update = self.view(&screen);
         update["view"] = json!(HOME_VIEW);
         self.call(methods::UI_UPDATE, &update)?;
         if let Some(ms) = frame.ms {
@@ -213,9 +243,9 @@ impl<W: Write> Plugin<W> {
         Ok(())
     }
 
-    fn view(&self, frame: &Frame) -> Value {
+    fn view(&self, screen: &Screen) -> Value {
         let style = Config::style(&self.config.tagline_style, "muted");
-        json!({ "kind": "home", "lines": frame.screen.lines(style, &self.hints) })
+        json!({ "kind": "home", "lines": screen.lines(style, &self.hints, self.max_rows) })
     }
 
     fn call(&mut self, method: &str, params: &Value) -> io::Result<()> {

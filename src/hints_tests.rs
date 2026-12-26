@@ -144,3 +144,19 @@ fn very_narrow_viewports_never_exceed_max_width() {
     let zero = Hints::new(&wanted(&["help"]), &commands(), Style::Key, Style::Muted, 0);
     assert_eq!(zero, Hints::default());
 }
+
+#[test]
+fn a_hint_finds_its_command_in_any_case_and_shows_ruvis_spelling() {
+    let commands = [HomeCommand {
+        name: "harness".to_owned(),
+        desc: "Agents".to_owned(),
+    }];
+    let hints = Hints::new(
+        &["Harness".to_owned()],
+        &commands,
+        Style::Accent,
+        Style::Normal,
+        DEFAULT_MAX_WIDTH,
+    );
+    assert_eq!(hints.rows[0][0].text, ":harness");
+}

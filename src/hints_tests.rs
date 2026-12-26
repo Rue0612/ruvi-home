@@ -230,3 +230,20 @@ fn older_host_without_keymaps_falls_back_to_ex_commands() {
     let keys: Vec<&str> = hints.rows.iter().map(|r| r[0].text.as_str()).collect();
     assert_eq!(keys, [":edit", ":help", ":q"]);
 }
+
+#[test]
+fn a_hint_finds_its_command_in_any_case_and_shows_ruvis_spelling() {
+    let commands = [HomeCommand {
+        name: "harness".to_owned(),
+        desc: "Agents".to_owned(),
+    }];
+    let hints = Hints::new(
+        &["Harness".to_owned()],
+        &commands,
+        &[],
+        Style::Accent,
+        Style::Normal,
+        DEFAULT_MAX_WIDTH,
+    );
+    assert_eq!(hints.rows[0][0].text, ":harness");
+}

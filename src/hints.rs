@@ -1,7 +1,7 @@
 //! The command hints under the name, like Neovim's intro screen: the
 //! commands the config lists (`hints`) that Ruvi says the user can type
 //! (`home/show`, Ruvi decision 0024), each with its description. A plugin's
-//! command, like `:Harness`, so shows only when that plugin is installed.
+//! command, like `:harness`, so shows only when that plugin is installed.
 
 use ruvi_plugin_sdk::protocol::{HomeCommand, HomeShowParams, Span, Style};
 use serde::Deserialize;
@@ -66,8 +66,8 @@ impl Hints {
                     let key = truncate_to_width(&keymap.keys, max_width);
                     Some((key, keymap.desc.as_str()))
                 } else {
-                    let command = commands.iter().find(|c| &c.name == name)?;
-                    let key = truncate_to_width(&format!("{PROMPT}{name}"), max_width);
+                    let command = find(commands, name)?;
+                    let key = truncate_to_width(&format!("{PROMPT}{}", command.name), max_width);
                     Some((key, command.desc.as_str()))
                 }
             })
@@ -126,6 +126,15 @@ impl Hints {
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
+}
+
+/// The command `name` means: Ruvi runs commands typed in any case (its
+/// decision 0055), so the config may write them in any. An exact name wins.
+fn find<'a>(commands: &'a [HomeCommand], name: &str) -> Option<&'a HomeCommand> {
+    commands
+        .iter()
+        .find(|c| c.name == name)
+        .or_else(|| commands.iter().find(|c| c.name.eq_ignore_ascii_case(name)))
 }
 
 fn span(text: String, style: Style) -> Span {

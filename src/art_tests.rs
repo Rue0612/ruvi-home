@@ -135,7 +135,6 @@ fn wide_hints() -> Hints {
     Hints::new(
         &["Packages".to_owned()],
         &commands,
-        &[],
         Style::Key,
         Style::Muted,
         DEFAULT_MAX_WIDTH,
@@ -187,7 +186,6 @@ fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
     let hints = Hints::new(
         &["help".to_owned(), "q".to_owned()],
         &commands,
-        &[],
         Style::Key,
         Style::Muted,
         80,
@@ -212,53 +210,10 @@ fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
     );
     assert!(no_tagline.iter().any(|l| text(l).contains(":help")));
 
-    // 12 rows: only the first hint fits (10 + 2 = 12 lines).
-    let one = full.lines(Style::Muted, &hints, Some(12));
-    assert_eq!(one.len(), 12);
-    assert!(one.iter().any(|l| text(l).contains(":help")));
-
-    // 11 rows: no hint fits, so the core icon + name stay (10 lines).
-    let core_only = full.lines(Style::Muted, &hints, Some(11));
+    // 12 rows: hints are also omitted so core icon + name stay visible (10 lines).
+    let core_only = full.lines(Style::Muted, &hints, Some(12));
     assert_eq!(core_only.len(), 10);
+    assert!(!core_only.iter().any(|l| text(l).contains("made with love")));
     assert!(!core_only.iter().any(|l| text(l).contains(":help")));
     assert_eq!(width(&core_only[0]), ICON_COLS);
-}
-
-#[test]
-fn a_short_terminal_keeps_the_first_hints_that_fit() {
-    let wanted: Vec<String> = (1..=9).map(|i| format!("c{i}")).collect();
-    let commands: Vec<HomeCommand> = wanted
-        .iter()
-        .map(|name| HomeCommand {
-            name: name.clone(),
-            desc: "Action".to_owned(),
-        })
-        .collect();
-    let hints = Hints::new(&wanted, &commands, &[], Style::Key, Style::Muted, 80);
-    let full = Screen {
-        hints: true,
-        ..screen(4, Cursor::Faceted)
-    };
-    // 24-row terminal -> 22 editor rows: 10 (core) + 2 (tagline) + 10 (blank + 9 hints) = 22.
-    let standard = full.lines(Style::Muted, &hints, Some(22));
-    assert_eq!(standard.len(), 22);
-    assert!(standard.iter().any(|l| text(l).contains("made with love")));
-    assert!(standard.iter().any(|l| text(l).contains(":c9")));
-
-    // 20 editor rows: tagline dropped first, all 9 hints remain (10 + 10 = 20).
-    let tight = full.lines(Style::Muted, &hints, Some(20));
-    assert_eq!(tight.len(), 20);
-    assert!(!tight.iter().any(|l| text(l).contains("made with love")));
-    assert!(tight.iter().any(|l| text(l).contains(":c9")));
-
-    // 15 editor rows: the first hints that fit stay.
-    let short = full.lines(Style::Muted, &hints, Some(15));
-    assert_eq!(short.len(), 15);
-    assert!(short.iter().any(|l| text(l).contains(":c4")));
-    assert!(!short.iter().any(|l| text(l).contains(":c5")));
-
-    // 11 editor rows: no room for a hint, so icon and name alone (10 rows).
-    let tiny = full.lines(Style::Muted, &hints, Some(11));
-    assert_eq!(tiny.len(), 10);
-    assert!(!tiny.iter().any(|l| text(l).contains(":c1")));
 }

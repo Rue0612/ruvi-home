@@ -90,7 +90,7 @@ impl Screen {
     /// are rows of spaces as wide as the shown ones.
     ///
     /// When `max_rows` cannot fit every section, the tagline is omitted first
-    /// and then the last hints, so the icon and name remain visible.
+    /// and then the hints so the icon and name remain visible.
     #[must_use]
     pub fn lines(
         &self,
@@ -98,9 +98,8 @@ impl Screen {
         hints: &Hints,
         max_rows: Option<usize>,
     ) -> Vec<Vec<Span>> {
-        let (show_tagline, hint_rows) =
+        let (show_tagline, show_hints) =
             fit_sections(self.tagline.is_some(), hints.rows.len(), max_rows);
-        let show_hints = hint_rows > 0;
         let hints_width = if show_hints { hints.width } else { 0 };
         let icon_left = hints_width.saturating_sub(ICON_COLS) / 2;
         let hints_left = ICON_COLS.saturating_sub(hints_width) / 2;
@@ -123,7 +122,7 @@ impl Screen {
         }
         if show_hints {
             lines.push(Vec::new());
-            for row in hints.rows.iter().take(hint_rows) {
+            for row in &hints.rows {
                 let mut line = if self.hints {
                     row.clone()
                 } else {
@@ -172,17 +171,23 @@ impl Screen {
 
 /// Chooses which optional sections (`tagline`, `hints`) fit inside `max_rows`:
 /// omit the tagline first, then the hints, so the icon and name stay visible.
-fn fit_sections(has_tagline: bool, hint_count: usize, max_rows: Option<usize>) -> (bool, usize) {
+const fn fit_sections(
+    has_tagline: bool,
+    hint_count: usize,
+    max_rows: Option<usize>,
+) -> (bool, bool) {
+    let has_hints = hint_count > 0;
     let Some(limit) = max_rows else {
-        return (has_tagline, hint_count);
+        return (has_tagline, has_hints);
     };
     let tagline_rows = if has_tagline { TAGLINE_ROWS } else { 0 };
-    let hints_rows = if hint_count > 0 { 1 + hint_count } else { 0 };
+    let hints_rows = if has_hints { 1 + hint_count } else { 0 };
     if CORE_ROWS + tagline_rows + hints_rows <= limit {
-        (has_tagline, hint_count)
+        (has_tagline, has_hints)
+    } else if has_hints && CORE_ROWS + hints_rows <= limit {
+        (false, true)
     } else {
-        // One row separates the hints from the name.
-        (false, limit.saturating_sub(CORE_ROWS + 1).min(hint_count))
+        (false, false)
     }
 }
 

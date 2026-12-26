@@ -265,8 +265,8 @@ fn subsequent_home_show_updates_layout_for_resized_viewport() {
     assert_eq!(opens[0]["params"]["lines"].as_array().unwrap().len(), 15);
     let updates = calls(&messages, "ui/update");
     assert_eq!(updates.len(), 1);
-    // At 12 rows the tagline is omitted and only the first hint fits.
-    assert_eq!(updates[0]["params"]["lines"].as_array().unwrap().len(), 12);
+    // At 12 rows, tagline and hints are omitted so the 10-row core remains visible.
+    assert_eq!(updates[0]["params"]["lines"].as_array().unwrap().len(), 10);
 }
 
 #[test]
@@ -279,44 +279,4 @@ fn reduced_motion_env_flags_match_reduced_motion_and_no_color() {
     assert!(!reduced_motion_from_env(None, Some(OsStr::new(""))));
     assert!(reduced_motion_from_env(None, Some(OsStr::new("1"))));
     assert!(reduced_motion_from_env(None, Some(OsStr::new("0"))));
-}
-
-#[test]
-fn home_show_renders_live_keymaps_edit_and_installed_mcp() {
-    let (sender, out, handle) = start(&json!({ "animate": false }));
-    let payload = json!({
-        "commands": [
-            { "name": "edit", "desc": "Edit a file" },
-            { "name": "help", "desc": "Open the help" },
-            { "name": "Mcp", "desc": "Manage MCP servers" },
-            { "name": "q", "desc": "Close the window or quit" }
-        ],
-        "keymaps": [
-            { "action": "picker.files", "keys": "<Space>sf", "desc": "[S]earch [F]iles" },
-            { "action": "picker.grep", "keys": "<Space>sg", "desc": "[S]earch by [G]rep" },
-            { "action": "file_tree.toggle", "keys": "\\", "desc": "Toggle file tree" }
-        ],
-        "cols": 80,
-        "rows": 22
-    });
-    sender.send(notify("home/show", &payload)).unwrap();
-    thread::sleep(Duration::from_millis(100));
-    finish(&sender, handle);
-    let messages = out.messages();
-    let open = &calls(&messages, "ui/open")[0]["params"];
-    let rendered: String = open["lines"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|line| line.as_array().unwrap().iter())
-        .map(|span| span["text"].as_str().unwrap().to_owned())
-        .collect();
-    assert!(rendered.contains("<Space>sf"));
-    assert!(rendered.contains("<Space>sg"));
-    assert!(rendered.contains("Toggle file tree"));
-    assert!(rendered.contains(":edit"));
-    assert!(rendered.contains(":Mcp"));
-    assert!(rendered.contains(":help"));
-    assert!(rendered.contains(":q"));
-    assert!(!rendered.contains(":Harness"));
 }

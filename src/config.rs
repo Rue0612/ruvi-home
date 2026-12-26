@@ -84,7 +84,7 @@ impl Default for Config {
             tagline_erase_ms: 30,
             tagline_hold_ms: 400,
             tagline_style: "muted".to_owned(),
-            hints: ["help", "Packages", "Harness", "q"]
+            hints: ["help", "packages", "harness", "q"]
                 .map(str::to_owned)
                 .to_vec(),
             hint_key_style: "key".to_owned(),

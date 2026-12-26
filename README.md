@@ -57,7 +57,7 @@ tagline_type_ms  = 90       # per letter typed
 tagline_erase_ms = 45       # per letter erased
 tagline_hold_ms  = 900      # how long a finished phrase stays
 tagline_style    = "muted"
-hints            = ["help", "Packages", "Harness", "q"]  # up to 10 commands, [] for none
+hints            = ["help", "packages", "harness", "q"]  # up to 10 commands, [] for none
 hint_key_style   = "key"    # the commands
 hint_style       = "muted"  # their descriptions
 animate          = true     # false opens straight on the final static screen
@@ -66,7 +66,7 @@ reduced_motion   = false    # true also skips the animation (or set REDUCED_MOTI
 
 - Times go from 1 to 10000 ms.
 - Styles: `normal`, `title`, `muted`, `accent`, `key`, `ok`, `warn`, `error`, `info`, `brand` and `brand-dark`. The theme gives their colors.
-- A hint shows only if the command exists, so `:Harness` needs `ruvi-harness`.
+- A hint shows only if the command exists, so `:harness` needs `ruvi-harness`.
 - With a mistake in the table, Ruvi warns you once and the defaults are used.
 - In a window too small for it, the home isn't drawn.
 

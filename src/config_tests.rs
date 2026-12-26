@@ -17,9 +17,9 @@ fn an_empty_table_gives_the_brand_guide_timings() {
             "picker.grep",
             "file_tree.toggle",
             "help",
-            "packages",
-            "harness",
-            "mcp",
+            "Packages",
+            "Harness",
+            "Mcp",
             "q",
         ]
     );

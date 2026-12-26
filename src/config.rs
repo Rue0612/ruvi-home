@@ -89,9 +89,9 @@ impl Default for Config {
                 "picker.grep",
                 "file_tree.toggle",
                 "help",
-                "packages",
-                "harness",
-                "mcp",
+                "Packages",
+                "Harness",
+                "Mcp",
                 "q",
             ]
             .map(str::to_owned)

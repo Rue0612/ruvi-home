@@ -288,7 +288,7 @@ fn home_show_renders_live_keymaps_edit_and_installed_mcp() {
         "commands": [
             { "name": "edit", "desc": "Edit a file" },
             { "name": "help", "desc": "Open the help" },
-            { "name": "mcp", "desc": "Manage MCP servers" },
+            { "name": "Mcp", "desc": "Manage MCP servers" },
             { "name": "q", "desc": "Close the window or quit" }
         ],
         "keymaps": [
@@ -315,7 +315,7 @@ fn home_show_renders_live_keymaps_edit_and_installed_mcp() {
     assert!(rendered.contains("<Space>sg"));
     assert!(rendered.contains("Toggle file tree"));
     assert!(rendered.contains(":edit"));
-    assert!(rendered.contains(":mcp"));
+    assert!(rendered.contains(":Mcp"));
     assert!(rendered.contains(":help"));
     assert!(rendered.contains(":q"));
     assert!(!rendered.contains(":Harness"));

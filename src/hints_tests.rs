@@ -1,15 +1,17 @@
 //! Picking and laying out the command hints.
 
+use ruvi_plugin_sdk::protocol::HomeShowParams;
+
 use super::*;
 
-fn commands() -> Vec<Command> {
+fn commands() -> Vec<HomeCommand> {
     [
         ("help", "Open the help"),
         ("q", "Close the window or quit"),
         ("Harness", "Agents"),
     ]
     .iter()
-    .map(|(name, desc)| Command {
+    .map(|(name, desc)| HomeCommand {
         name: (*name).to_owned(),
         desc: (*desc).to_owned(),
     })
@@ -31,8 +33,8 @@ fn only_listed_commands_that_ruvi_knows_show_in_the_config_order() {
     let hints = Hints::new(
         &wanted(&["q", "Packages", "help"]),
         &commands(),
-        "key",
-        "muted",
+        Style::Key,
+        Style::Muted,
         DEFAULT_MAX_WIDTH,
     );
     let keys: Vec<&str> = hints.rows.iter().map(|r| r[0].text.as_str()).collect();
@@ -44,8 +46,8 @@ fn descriptions_line_up_and_every_row_has_the_block_width() {
     let hints = Hints::new(
         &wanted(&["help", "q"]),
         &commands(),
-        "key",
-        "muted",
+        Style::Key,
+        Style::Muted,
         DEFAULT_MAX_WIDTH,
     );
     let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
@@ -54,20 +56,20 @@ fn descriptions_line_up_and_every_row_has_the_block_width() {
     assert!(rows.iter().all(|r| display_width(r) == hints.width));
     assert_eq!(
         (hints.rows[0][0].style, hints.rows[0][1].style),
-        ("key", "muted")
+        (Style::Key, Style::Muted)
     );
 }
 
 #[test]
 fn no_commands_from_ruvi_means_no_hints() {
     // An older Ruvi sends `home/show` with `{}`.
-    let params: ShowParams = serde_json::from_value(serde_json::json!({})).unwrap();
+    let params: HomeShowParams = serde_json::from_value(serde_json::json!({})).unwrap();
     assert_eq!((params.cols, params.rows), (None, None));
     let hints = Hints::new(
         &wanted(&["help"]),
         &params.commands,
-        "key",
-        "muted",
+        Style::Key,
+        Style::Muted,
         DEFAULT_MAX_WIDTH,
     );
     assert_eq!(hints, Hints::default());
@@ -77,11 +79,11 @@ fn no_commands_from_ruvi_means_no_hints() {
 fn long_descriptions_truncate_with_ellipsis_to_fit_max_width() {
     let long_desc = "x".repeat(150);
     let commands = vec![
-        Command {
+        HomeCommand {
             name: "Packages".to_owned(),
             desc: "Manage packages".to_owned(),
         },
-        Command {
+        HomeCommand {
             name: "Harness".to_owned(),
             desc: long_desc,
         },
@@ -89,8 +91,8 @@ fn long_descriptions_truncate_with_ellipsis_to_fit_max_width() {
     let hints = Hints::new(
         &wanted(&["Packages", "Harness"]),
         &commands,
-        "key",
-        "muted",
+        Style::Key,
+        Style::Muted,
         80,
     );
     assert!(hints.width <= 80, "width was {}", hints.width);
@@ -102,16 +104,22 @@ fn long_descriptions_truncate_with_ellipsis_to_fit_max_width() {
 #[test]
 fn wide_cjk_emoji_and_combining_marks_measure_by_display_width() {
     let commands = vec![
-        Command {
+        HomeCommand {
             name: "help".to_owned(),
             desc: "🚀 日本語テスト 한글 ＡＢＣ café\u{0301} extra words here".to_owned(),
         },
-        Command {
+        HomeCommand {
             name: "q".to_owned(),
             desc: "Quit".to_owned(),
         },
     ];
-    let hints = Hints::new(&wanted(&["help", "q"]), &commands, "key", "muted", 24);
+    let hints = Hints::new(
+        &wanted(&["help", "q"]),
+        &commands,
+        Style::Key,
+        Style::Muted,
+        24,
+    );
     assert!(hints.width <= 24, "width was {}", hints.width);
     let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
     assert!(rows[0].trim_end().ends_with('…'), "row was {:?}", rows[0]);
@@ -122,11 +130,17 @@ fn wide_cjk_emoji_and_combining_marks_measure_by_display_width() {
 
 #[test]
 fn very_narrow_viewports_never_exceed_max_width() {
-    let hints = Hints::new(&wanted(&["help", "q"]), &commands(), "key", "muted", 6);
+    let hints = Hints::new(
+        &wanted(&["help", "q"]),
+        &commands(),
+        Style::Key,
+        Style::Muted,
+        6,
+    );
     assert!(hints.width <= 6);
     for row in &hints.rows {
         assert_eq!(display_width(&text(row)), hints.width);
     }
-    let zero = Hints::new(&wanted(&["help"]), &commands(), "key", "muted", 0);
+    let zero = Hints::new(&wanted(&["help"]), &commands(), Style::Key, Style::Muted, 0);
     assert_eq!(zero, Hints::default());
 }

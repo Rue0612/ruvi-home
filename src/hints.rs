@@ -3,9 +3,9 @@
 //! (`home/show`, Ruvi decision 0024), each with its description. A plugin's
 //! command, like `:Harness`, so shows only when that plugin is installed.
 
+use ruvi_plugin_sdk::protocol::{HomeCommand, HomeShowParams, Span, Style};
 use serde::Deserialize;
 
-use crate::art::Span;
 use crate::width::{display_width, truncate_to_width};
 
 /// What the user types before a command.
@@ -14,14 +14,6 @@ const PROMPT: &str = ":";
 const GAP: usize = 2;
 /// Safe fallback maximum column width when Ruvi omits viewport `cols`.
 pub const DEFAULT_MAX_WIDTH: usize = 76;
-
-/// One command Ruvi lists in `home/show`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct Command {
-    pub name: String,
-    #[serde(default)]
-    pub desc: String,
-}
 
 /// One Normal-mode keybinding Ruvi lists in `home/show`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -32,18 +24,15 @@ pub struct Keymap {
     pub desc: String,
 }
 
-/// `home/show`'s params. An older Ruvi sends `{}`: no commands, no keymaps, no hints.
+/// `home/show`'s params, extending [`HomeShowParams`] with optional `keymaps`.
+/// An older Ruvi sends `{}`: no commands, no keymaps, no hints.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShowParams {
-    #[serde(default)]
-    pub commands: Vec<Command>,
+    #[serde(flatten)]
+    pub base: HomeShowParams,
     #[serde(default)]
     pub keymaps: Vec<Keymap>,
-    #[serde(default)]
-    pub cols: Option<u16>,
-    #[serde(default)]
-    pub rows: Option<u16>,
 }
 
 /// The hints as rows of one block, every row the same width.
@@ -61,10 +50,10 @@ impl Hints {
     #[must_use]
     pub fn new(
         wanted: &[String],
-        commands: &[Command],
+        commands: &[HomeCommand],
         keymaps: &[Keymap],
-        key_style: &'static str,
-        text_style: &'static str,
+        key_style: Style,
+        text_style: Style,
         max_width: usize,
     ) -> Self {
         if max_width == 0 {
@@ -139,7 +128,7 @@ impl Hints {
     }
 }
 
-fn span(text: String, style: &'static str) -> Span {
+fn span(text: String, style: Style) -> Span {
     Span {
         text,
         style,

@@ -2,6 +2,7 @@
 //! `config.toml`. Every key is optional; the defaults are the brand guide's
 //! timings.
 
+use ruvi_plugin_sdk::protocol::Style;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -156,15 +157,24 @@ impl Config {
         Ok(self)
     }
 
-    /// The `&'static` view style named `name`, or `fallback` when it is not
+    /// The canonical [`Style`] named `name`, or `fallback` when it is not
     /// one (never, once [`Config::from_value`] checked it).
     #[must_use]
-    pub fn style(name: &str, fallback: &'static str) -> &'static str {
-        STYLES
-            .iter()
-            .find(|style| **style == name)
-            .copied()
-            .unwrap_or(fallback)
+    pub fn style(name: &str, fallback: Style) -> Style {
+        match name {
+            "normal" => Style::Normal,
+            "title" => Style::Title,
+            "muted" => Style::Muted,
+            "accent" => Style::Accent,
+            "key" => Style::Key,
+            "ok" => Style::Ok,
+            "warn" => Style::Warn,
+            "error" => Style::Error,
+            "info" => Style::Info,
+            "brand" => Style::Brand,
+            "brand-dark" => Style::BrandDark,
+            _ => fallback,
+        }
     }
 }
 

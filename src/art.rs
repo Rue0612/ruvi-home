@@ -3,7 +3,7 @@
 //! tagline, then the command hints. Every color is a view style, so the
 //! theme picks the real colors.
 
-use serde::Serialize;
+use ruvi_plugin_sdk::protocol::{Span, Style};
 
 use crate::hints::Hints;
 
@@ -60,15 +60,6 @@ pub struct Screen {
     pub hints: bool,
 }
 
-/// One span of a view line (`:help plugin-api`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Span {
-    pub text: String,
-    pub style: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bg: Option<&'static str>,
-}
-
 /// A pixel of the icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Px {
@@ -79,11 +70,11 @@ enum Px {
 }
 
 impl Px {
-    const fn style(self) -> &'static str {
+    const fn style(self) -> Style {
         match self {
-            Self::Background | Self::Text => "normal",
-            Self::Brand => "brand",
-            Self::BrandDark => "brand-dark",
+            Self::Background | Self::Text => Style::Normal,
+            Self::Brand => Style::Brand,
+            Self::BrandDark => Style::BrandDark,
         }
     }
 }
@@ -103,7 +94,7 @@ impl Screen {
     #[must_use]
     pub fn lines(
         &self,
-        tagline_style: &'static str,
+        tagline_style: Style,
         hints: &Hints,
         max_rows: Option<usize>,
     ) -> Vec<Vec<Span>> {
@@ -135,7 +126,7 @@ impl Screen {
                 let mut line = if self.hints {
                     row.clone()
                 } else {
-                    vec![span(" ".repeat(hints.width), "normal", None)]
+                    vec![span(" ".repeat(hints.width), Style::Normal, None)]
                 };
                 indent(&mut line, hints_left);
                 lines.push(line);
@@ -168,7 +159,7 @@ impl Screen {
     fn name_line(&self) -> Vec<Span> {
         let mut line = vec![span(
             format!("{}{}", " ".repeat(NAME_LEFT), &NAME[..self.typed]),
-            "normal",
+            Style::Normal,
             None,
         )];
         if self.cursor != Cursor::Hidden {
@@ -203,7 +194,7 @@ const fn fit_sections(
 /// Moves `line` right by `columns` (an empty line stays empty).
 fn indent(line: &mut Vec<Span>, columns: usize) {
     if columns > 0 && !line.is_empty() {
-        line.insert(0, span(" ".repeat(columns), "normal", None));
+        line.insert(0, span(" ".repeat(columns), Style::Normal, None));
     }
 }
 
@@ -228,7 +219,7 @@ fn half_blocks(top: &[Px], bottom: &[Px]) -> Vec<Span> {
     let mut line: Vec<Span> = Vec::new();
     for (&up, &down) in top.iter().zip(bottom) {
         let cell = match (up, down) {
-            (Px::Background, Px::Background) => span(" ".to_owned(), "normal", None),
+            (Px::Background, Px::Background) => span(" ".to_owned(), Style::Normal, None),
             (up, down) if up == down => span(FULL.to_owned(), up.style(), None),
             (up, Px::Background) => span(UPPER.to_owned(), up.style(), None),
             (Px::Background, down) => span(LOWER.to_owned(), down.style(), None),
@@ -244,7 +235,7 @@ fn half_blocks(top: &[Px], bottom: &[Px]) -> Vec<Span> {
     line
 }
 
-fn span(text: String, style: &'static str, bg: Option<&'static str>) -> Span {
+fn span(text: String, style: Style, bg: Option<Style>) -> Span {
     Span { text, style, bg }
 }
 

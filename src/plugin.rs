@@ -9,33 +9,20 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ruvi_plugin_sdk::framing::{read_message, write_message};
+use ruvi_plugin_sdk::protocol::{
+    HomeShowParams, METHOD_NOT_FOUND, PROTOCOL_VERSION, Style, methods,
+};
 use serde_json::{Value, json};
 
 use crate::art::Screen;
 use crate::config::Config;
-use crate::hints::{DEFAULT_MAX_WIDTH, Hints, ShowParams};
+use crate::hints::{DEFAULT_MAX_WIDTH, Hints};
 use crate::timeline::{Frame, frames};
 
-/// Plugin protocol version this plugin speaks.
-pub const PROTOCOL_VERSION: u32 = 1;
-/// JSON-RPC error code for a method nobody implements.
-const METHOD_NOT_FOUND: i64 = -32601;
 /// The home view's id (`:help plugin-api`, "Home screen").
 const HOME_VIEW: u64 = 0;
 /// Maximum unread JSON-RPC frames buffered between stdin and the main loop.
 const MAX_PENDING_RPC_FRAMES: usize = 64;
-
-mod methods {
-    pub const INITIALIZE: &str = "initialize";
-    pub const INITIALIZED: &str = "initialized";
-    pub const SHUTDOWN: &str = "shutdown";
-    pub const EXIT: &str = "exit";
-    pub const HOME_SHOW: &str = "home/show";
-    pub const UI_OPEN: &str = "ui/open";
-    pub const UI_UPDATE: &str = "ui/update";
-    pub const UI_CLOSED: &str = "ui/closed";
-    pub const UI_NOTIFY: &str = "ui/notify";
-}
 
 /// The animation being played.
 struct Playing {
@@ -159,7 +146,7 @@ impl<W: Write> Plugin<W> {
                 }
             }
             methods::HOME_SHOW => {
-                let params: ShowParams = serde_json::from_value(params).unwrap_or_default();
+                let params: HomeShowParams = serde_json::from_value(params).unwrap_or_default();
                 self.show(&params)?;
             }
             methods::UI_CLOSED => {
@@ -182,7 +169,7 @@ impl<W: Write> Plugin<W> {
 
     /// Opens the home view with the first frame and starts the clock, or
     /// re-renders the current frame when Ruvi sends updated viewport bounds.
-    fn show(&mut self, params: &ShowParams) -> io::Result<()> {
+    fn show(&mut self, params: &HomeShowParams) -> io::Result<()> {
         if self.closed {
             return Ok(());
         }
@@ -191,8 +178,8 @@ impl<W: Write> Plugin<W> {
         self.hints = Hints::new(
             &self.config.hints,
             &params.commands,
-            Config::style(&self.config.hint_key_style, "key"),
-            Config::style(&self.config.hint_style, "muted"),
+            Config::style(&self.config.hint_key_style, Style::Key),
+            Config::style(&self.config.hint_style, Style::Muted),
             max_width,
         );
         if self.shown {
@@ -244,7 +231,7 @@ impl<W: Write> Plugin<W> {
     }
 
     fn view(&self, screen: &Screen) -> Value {
-        let style = Config::style(&self.config.tagline_style, "muted");
+        let style = Config::style(&self.config.tagline_style, Style::Muted);
         json!({ "kind": "home", "lines": screen.lines(style, &self.hints, self.max_rows) })
     }
 

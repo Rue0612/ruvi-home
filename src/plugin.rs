@@ -9,14 +9,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ruvi_plugin_sdk::framing::{read_message, write_message};
-use ruvi_plugin_sdk::protocol::{
-    HomeShowParams, METHOD_NOT_FOUND, PROTOCOL_VERSION, Style, methods,
-};
+use ruvi_plugin_sdk::protocol::{METHOD_NOT_FOUND, PROTOCOL_VERSION, Style, methods};
 use serde_json::{Value, json};
 
 use crate::art::Screen;
 use crate::config::Config;
-use crate::hints::{DEFAULT_MAX_WIDTH, Hints};
+use crate::hints::{DEFAULT_MAX_WIDTH, Hints, ShowParams};
 use crate::timeline::{Frame, frames};
 
 /// The home view's id (`:help plugin-api`, "Home screen").
@@ -146,7 +144,7 @@ impl<W: Write> Plugin<W> {
                 }
             }
             methods::HOME_SHOW => {
-                let params: HomeShowParams = serde_json::from_value(params).unwrap_or_default();
+                let params: ShowParams = serde_json::from_value(params).unwrap_or_default();
                 self.show(&params)?;
             }
             methods::UI_CLOSED => {
@@ -169,15 +167,16 @@ impl<W: Write> Plugin<W> {
 
     /// Opens the home view with the first frame and starts the clock, or
     /// re-renders the current frame when Ruvi sends updated viewport bounds.
-    fn show(&mut self, params: &HomeShowParams) -> io::Result<()> {
+    fn show(&mut self, params: &ShowParams) -> io::Result<()> {
         if self.closed {
             return Ok(());
         }
-        let max_width = params.cols.map_or(DEFAULT_MAX_WIDTH, usize::from);
-        self.max_rows = params.rows.map(usize::from);
+        let max_width = params.base.cols.map_or(DEFAULT_MAX_WIDTH, usize::from);
+        self.max_rows = params.base.rows.map(usize::from);
         self.hints = Hints::new(
             &self.config.hints,
-            &params.commands,
+            &params.base.commands,
+            &params.keymaps,
             Config::style(&self.config.hint_key_style, Style::Key),
             Config::style(&self.config.hint_style, Style::Muted),
             max_width,

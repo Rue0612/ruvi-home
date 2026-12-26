@@ -57,11 +57,11 @@ pub struct Config {
     pub tagline_hold_ms: u64,
     /// View style of the tagline; its color comes from the theme.
     pub tagline_style: String,
-    /// Commands shown as hints under the name, without the `:`. Only those
-    /// Ruvi says exist show, so a plugin's command shows only when that plugin
-    /// is installed. `[]` turns the hints off.
+    /// Keybinding actions and Ex commands (without `:`) shown as hints under
+    /// the name. Only those Ruvi says exist show, so disabled keymaps and
+    /// uninstalled plugin commands are omitted. `[]` turns the hints off.
     pub hints: Vec<String>,
-    /// View style of the hinted commands (`:help`).
+    /// View style of the hinted keybindings and commands (`<Space>sf`, `:help`).
     pub hint_key_style: String,
     /// View style of the hints' descriptions.
     pub hint_style: String,
@@ -84,9 +84,19 @@ impl Default for Config {
             tagline_erase_ms: 30,
             tagline_hold_ms: 400,
             tagline_style: "muted".to_owned(),
-            hints: ["help", "Packages", "Harness", "q"]
-                .map(str::to_owned)
-                .to_vec(),
+            hints: [
+                "picker.files",
+                "picker.grep",
+                "file_tree.toggle",
+                "edit",
+                "help",
+                "Packages",
+                "Harness",
+                "Mcp",
+                "q",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
             hint_key_style: "key".to_owned(),
             hint_style: "muted".to_owned(),
             animate: true,

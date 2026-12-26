@@ -191,6 +191,7 @@ impl<W: Write> Plugin<W> {
         self.hints = Hints::new(
             &self.config.hints,
             &params.commands,
+            &params.keymaps,
             Config::style(&self.config.hint_key_style, "key"),
             Config::style(&self.config.hint_style, "muted"),
             max_width,

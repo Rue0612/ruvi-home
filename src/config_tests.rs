@@ -10,7 +10,20 @@ fn an_empty_table_gives_the_brand_guide_timings() {
     assert_eq!(problem, None);
     assert_eq!(config, Config::default());
     assert_eq!((config.type_ms, config.blink_ms), (140, 600));
-    assert_eq!(config.hints, ["help", "Packages", "Harness", "q"]);
+    assert_eq!(
+        config.hints,
+        [
+            "picker.files",
+            "picker.grep",
+            "file_tree.toggle",
+            "edit",
+            "help",
+            "Packages",
+            "Harness",
+            "Mcp",
+            "q",
+        ]
+    );
     assert!(config.tagline);
     assert!(config.animate);
     assert!(!config.reduced_motion);

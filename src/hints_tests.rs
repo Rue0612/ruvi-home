@@ -31,6 +31,7 @@ fn only_listed_commands_that_ruvi_knows_show_in_the_config_order() {
     let hints = Hints::new(
         &wanted(&["q", "Packages", "help"]),
         &commands(),
+        &[],
         "key",
         "muted",
         DEFAULT_MAX_WIDTH,
@@ -44,6 +45,7 @@ fn descriptions_line_up_and_every_row_has_the_block_width() {
     let hints = Hints::new(
         &wanted(&["help", "q"]),
         &commands(),
+        &[],
         "key",
         "muted",
         DEFAULT_MAX_WIDTH,
@@ -63,9 +65,11 @@ fn no_commands_from_ruvi_means_no_hints() {
     // An older Ruvi sends `home/show` with `{}`.
     let params: ShowParams = serde_json::from_value(serde_json::json!({})).unwrap();
     assert_eq!((params.cols, params.rows), (None, None));
+    assert_eq!(params.keymaps, []);
     let hints = Hints::new(
         &wanted(&["help"]),
         &params.commands,
+        &params.keymaps,
         "key",
         "muted",
         DEFAULT_MAX_WIDTH,
@@ -89,6 +93,7 @@ fn long_descriptions_truncate_with_ellipsis_to_fit_max_width() {
     let hints = Hints::new(
         &wanted(&["Packages", "Harness"]),
         &commands,
+        &[],
         "key",
         "muted",
         80,
@@ -111,7 +116,7 @@ fn wide_cjk_emoji_and_combining_marks_measure_by_display_width() {
             desc: "Quit".to_owned(),
         },
     ];
-    let hints = Hints::new(&wanted(&["help", "q"]), &commands, "key", "muted", 24);
+    let hints = Hints::new(&wanted(&["help", "q"]), &commands, &[], "key", "muted", 24);
     assert!(hints.width <= 24, "width was {}", hints.width);
     let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
     assert!(rows[0].trim_end().ends_with('…'), "row was {:?}", rows[0]);
@@ -122,11 +127,85 @@ fn wide_cjk_emoji_and_combining_marks_measure_by_display_width() {
 
 #[test]
 fn very_narrow_viewports_never_exceed_max_width() {
-    let hints = Hints::new(&wanted(&["help", "q"]), &commands(), "key", "muted", 6);
+    let hints = Hints::new(&wanted(&["help", "q"]), &commands(), &[], "key", "muted", 6);
     assert!(hints.width <= 6);
     for row in &hints.rows {
         assert_eq!(display_width(&text(row)), hints.width);
     }
-    let zero = Hints::new(&wanted(&["help"]), &commands(), "key", "muted", 0);
+    let zero = Hints::new(&wanted(&["help"]), &commands(), &[], "key", "muted", 0);
     assert_eq!(zero, Hints::default());
+}
+
+#[test]
+fn keymaps_render_without_colon_aligned_with_ex_commands() {
+    let keymaps = vec![
+        Keymap {
+            action: "picker.files".to_owned(),
+            keys: "<Space>sf".to_owned(),
+            desc: "[S]earch [F]iles".to_owned(),
+        },
+        Keymap {
+            action: "file_tree.toggle".to_owned(),
+            keys: "\\".to_owned(),
+            desc: "Toggle file tree".to_owned(),
+        },
+    ];
+    let mut cmds = commands();
+    cmds.push(Command {
+        name: "edit".to_owned(),
+        desc: "Edit a file".to_owned(),
+    });
+    let hints = Hints::new(
+        &wanted(&[
+            "picker.files",
+            "picker.grep",
+            "file_tree.toggle",
+            "edit",
+            "help",
+            "q",
+        ]),
+        &cmds,
+        &keymaps,
+        "key",
+        "muted",
+        DEFAULT_MAX_WIDTH,
+    );
+    let rows: Vec<String> = hints.rows.iter().map(|r| text(r)).collect();
+    assert_eq!(
+        rows,
+        [
+            "<Space>sf  [S]earch [F]iles        ",
+            "\\          Toggle file tree        ",
+            ":edit      Edit a file             ",
+            ":help      Open the help           ",
+            ":q         Close the window or quit",
+        ]
+    );
+    assert!(rows.iter().all(|r| display_width(r) == hints.width));
+    assert_eq!(hints.rows[0][0].text, "<Space>sf");
+    assert_eq!(hints.rows[1][0].text, "\\");
+    assert_eq!(hints.rows[2][0].text, ":edit");
+}
+
+#[test]
+fn older_host_without_keymaps_falls_back_to_ex_commands() {
+    let params: ShowParams = serde_json::from_value(serde_json::json!({
+        "commands": [
+            { "name": "edit", "desc": "Edit a file" },
+            { "name": "help", "desc": "Open the help" },
+            { "name": "q", "desc": "Quit" }
+        ]
+    }))
+    .unwrap();
+    assert_eq!(params.keymaps, []);
+    let hints = Hints::new(
+        &wanted(&["picker.files", "file_tree.toggle", "edit", "help", "q"]),
+        &params.commands,
+        &params.keymaps,
+        "key",
+        "muted",
+        DEFAULT_MAX_WIDTH,
+    );
+    let keys: Vec<&str> = hints.rows.iter().map(|r| r[0].text.as_str()).collect();
+    assert_eq!(keys, [":edit", ":help", ":q"]);
 }

@@ -23,12 +23,23 @@ pub struct Command {
     pub desc: String,
 }
 
-/// `home/show`'s params. An older Ruvi sends `{}`: no commands, no hints.
+/// One Normal-mode keybinding Ruvi lists in `home/show`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Keymap {
+    pub action: String,
+    pub keys: String,
+    #[serde(default)]
+    pub desc: String,
+}
+
+/// `home/show`'s params. An older Ruvi sends `{}`: no commands, no keymaps, no hints.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShowParams {
     #[serde(default)]
     pub commands: Vec<Command>,
+    #[serde(default)]
+    pub keymaps: Vec<Keymap>,
     #[serde(default)]
     pub cols: Option<u16>,
     #[serde(default)]
@@ -43,13 +54,15 @@ pub struct Hints {
 }
 
 impl Hints {
-    /// The commands of `wanted` that are in `commands`, in `wanted`'s order:
-    /// the command in `key_style`, its description in `text_style`, capped to
-    /// `max_width` terminal columns.
+    /// The keybindings and commands of `wanted` that are in `keymaps` or
+    /// `commands`, in `wanted`'s order: keybindings (without `:`) and Ex
+    /// commands (with `:`) in `key_style`, descriptions in `text_style`,
+    /// aligned in columns and capped to `max_width` terminal columns.
     #[must_use]
     pub fn new(
         wanted: &[String],
         commands: &[Command],
+        keymaps: &[Keymap],
         key_style: &'static str,
         text_style: &'static str,
         max_width: usize,
@@ -60,9 +73,14 @@ impl Hints {
         let found: Vec<(String, &str)> = wanted
             .iter()
             .filter_map(|name| {
-                let command = commands.iter().find(|c| &c.name == name)?;
-                let key = truncate_to_width(&format!("{PROMPT}{name}"), max_width);
-                Some((key, command.desc.as_str()))
+                if let Some(keymap) = keymaps.iter().find(|k| &k.action == name) {
+                    let key = truncate_to_width(&keymap.keys, max_width);
+                    Some((key, keymap.desc.as_str()))
+                } else {
+                    let command = commands.iter().find(|c| &c.name == name)?;
+                    let key = truncate_to_width(&format!("{PROMPT}{name}"), max_width);
+                    Some((key, command.desc.as_str()))
+                }
             })
             .collect();
         if found.is_empty() {

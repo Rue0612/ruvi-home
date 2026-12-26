@@ -130,6 +130,7 @@ fn wide_hints() -> Hints {
     Hints::new(
         &["Packages".to_owned()],
         &commands,
+        &[],
         "key",
         "muted",
         DEFAULT_MAX_WIDTH,
@@ -181,6 +182,7 @@ fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
     let hints = Hints::new(
         &["help".to_owned(), "q".to_owned()],
         &commands,
+        &[],
         "key",
         "muted",
         80,
@@ -211,4 +213,37 @@ fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
     assert!(!core_only.iter().any(|l| text(l).contains("made with love")));
     assert!(!core_only.iter().any(|l| text(l).contains(":help")));
     assert_eq!(width(&core_only[0]), ICON_COLS);
+}
+
+#[test]
+fn nine_default_hints_fit_on_24_row_terminal_and_degrade_gracefully() {
+    let wanted: Vec<String> = (1..=9).map(|i| format!("c{i}")).collect();
+    let commands: Vec<Command> = wanted
+        .iter()
+        .map(|name| Command {
+            name: name.clone(),
+            desc: "Action".to_owned(),
+        })
+        .collect();
+    let hints = Hints::new(&wanted, &commands, &[], "key", "muted", 80);
+    let full = Screen {
+        hints: true,
+        ..screen(4, Cursor::Faceted)
+    };
+    // 24-row terminal -> 22 editor rows: 10 (core) + 2 (tagline) + 10 (blank + 9 hints) = 22.
+    let standard = full.lines("muted", &hints, Some(22));
+    assert_eq!(standard.len(), 22);
+    assert!(standard.iter().any(|l| text(l).contains("made with love")));
+    assert!(standard.iter().any(|l| text(l).contains(":c9")));
+
+    // 20 editor rows: tagline dropped first, all 9 hints remain (10 + 10 = 20).
+    let tight = full.lines("muted", &hints, Some(20));
+    assert_eq!(tight.len(), 20);
+    assert!(!tight.iter().any(|l| text(l).contains("made with love")));
+    assert!(tight.iter().any(|l| text(l).contains(":c9")));
+
+    // 19 editor rows: hints also dropped, keeping icon + name (10 rows).
+    let tiny = full.lines("muted", &hints, Some(19));
+    assert_eq!(tiny.len(), 10);
+    assert!(!tiny.iter().any(|l| text(l).contains(":c1")));
 }

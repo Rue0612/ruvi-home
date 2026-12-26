@@ -16,6 +16,7 @@ fn an_empty_table_gives_the_brand_guide_timings() {
             "picker.files",
             "picker.grep",
             "file_tree.toggle",
+            "edit",
             "help",
             "Packages",
             "Harness",

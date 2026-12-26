@@ -88,6 +88,7 @@ impl Default for Config {
                 "picker.files",
                 "picker.grep",
                 "file_tree.toggle",
+                "edit",
                 "help",
                 "Packages",
                 "Harness",

@@ -183,10 +183,8 @@ impl<W: Write> Plugin<W> {
             max_width,
         );
         if self.shown {
-            if let Some(mut screen) = self.current_screen.clone() {
-                screen.hints = !self.hints.is_empty();
-                self.current_screen = Some(screen.clone());
-                let mut update = self.view(&screen);
+            if let Some(screen) = &self.current_screen {
+                let mut update = self.view(screen);
                 update["view"] = json!(HOME_VIEW);
                 self.call(methods::UI_UPDATE, &update)?;
             }
@@ -197,7 +195,7 @@ impl<W: Write> Plugin<W> {
         if !config.reduced_motion && (self.env_reduced_motion)() {
             config.reduced_motion = true;
         }
-        let frames = frames(&config, !self.hints.is_empty());
+        let frames = frames(&config);
         self.current_screen = Some(frames[0].screen.clone());
         let view = self.view(&frames[0].screen);
         self.call(methods::UI_OPEN, &view)?;
@@ -216,10 +214,8 @@ impl<W: Write> Plugin<W> {
         };
         playing.at += 1;
         let frame = &playing.frames[playing.at];
-        let mut screen = frame.screen.clone();
-        screen.hints = screen.hints && !self.hints.is_empty();
-        self.current_screen = Some(screen.clone());
-        let mut update = self.view(&screen);
+        self.current_screen = Some(frame.screen.clone());
+        let mut update = self.view(&frame.screen);
         update["view"] = json!(HOME_VIEW);
         self.call(methods::UI_UPDATE, &update)?;
         if let Some(ms) = frame.ms {

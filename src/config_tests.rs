@@ -70,7 +70,7 @@ fn blink_ms_below_floor_reports_the_minimum() {
 
 #[test]
 fn default_timings_finish_within_five_seconds() {
-    let frames = crate::timeline::frames(&Config::default(), true);
+    let frames = crate::timeline::frames(&Config::default());
     let total_ms: u64 = frames.iter().filter_map(|f| f.ms).sum();
     assert!(
         total_ms <= 5_000,

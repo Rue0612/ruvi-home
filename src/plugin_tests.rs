@@ -85,7 +85,7 @@ fn wait_for_updates(out: &Shared, expected: usize) {
 fn it_answers_initialize_then_draws_the_whole_animation_on_home_show() {
     let (sender, out, handle) = start(&fast(true));
     sender.send(notify("home/show", &json!({}))).unwrap();
-    let expected = frames(&Config::from_value(&fast(true)).0, false).len() - 1;
+    let expected = frames(&Config::from_value(&fast(true)).0).len() - 1;
     wait_for_updates(&out, expected);
     finish(&sender, handle);
     let messages = out.messages();
@@ -192,7 +192,7 @@ fn home_show_commands_become_hints_that_show_immediately() {
         { "name": "q", "desc": "Quit" }
     ] });
     sender.send(notify("home/show", &commands)).unwrap();
-    let expected = frames(&Config::from_value(&fast(false)).0, true).len() - 1;
+    let expected = frames(&Config::from_value(&fast(false)).0).len() - 1;
     wait_for_updates(&out, expected);
     finish(&sender, handle);
     let messages = out.messages();
@@ -267,6 +267,41 @@ fn subsequent_home_show_updates_layout_for_resized_viewport() {
     assert_eq!(updates.len(), 1);
     // At 12 rows, tagline and hints are omitted so the 10-row core remains visible.
     assert_eq!(updates[0]["params"]["lines"].as_array().unwrap().len(), 10);
+}
+
+#[test]
+fn subsequent_home_show_during_playback_keeps_new_hints_on_later_frames() {
+    let (sender, out, handle) = start(&fast(false));
+    sender.send(notify("home/show", &json!({}))).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline && calls(&out.messages(), "ui/open").is_empty() {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let commands = json!({ "commands": [
+        { "name": "help", "desc": "Open the help" },
+        { "name": "q", "desc": "Quit" }
+    ] });
+    sender.send(notify("home/show", &commands)).unwrap();
+    // One immediate update from the second `home/show` plus the remaining animation frames.
+    let expected = frames(&Config::from_value(&fast(false)).0).len();
+    wait_for_updates(&out, expected);
+    finish(&sender, handle);
+    let messages = out.messages();
+    let text = |params: &Value| -> String {
+        params["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|line| line.as_array().unwrap().iter())
+            .map(|span| span["text"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let first = text(&calls(&messages, "ui/open")[0]["params"]);
+    assert!(!first.contains(":help"));
+    let updates = calls(&messages, "ui/update");
+    assert_eq!(updates.len(), expected);
+    let last = text(&updates.last().unwrap()["params"]);
+    assert!(last.contains(":help") && last.contains("Open the help") && last.contains(":q"));
 }
 
 #[test]

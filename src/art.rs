@@ -55,9 +55,6 @@ pub struct Screen {
     pub cursor: Cursor,
     /// The tagline as it reads now, or `None` when it is turned off.
     pub tagline: Option<String>,
-    /// The command hints are showing (they come once the cursor stops
-    /// blinking).
-    pub hints: bool,
 }
 
 /// A pixel of the icon.
@@ -86,8 +83,8 @@ const TAGLINE_ROWS: usize = 2;
 
 impl Screen {
     /// The view's lines, every frame the same height and width so nothing
-    /// moves: Ruvi centers the block by its widest line, so hidden hints
-    /// are rows of spaces as wide as the shown ones.
+    /// moves: Ruvi centers the block by its widest line, and command hints
+    /// are rendered statically from frame 0 whenever they fit.
     ///
     /// When `max_rows` cannot fit every section, the tagline is omitted first
     /// and then the hints so the icon and name remain visible.
@@ -123,11 +120,7 @@ impl Screen {
         if show_hints {
             lines.push(Vec::new());
             for row in &hints.rows {
-                let mut line = if self.hints {
-                    row.clone()
-                } else {
-                    vec![span(" ".repeat(hints.width), Style::Normal, None)]
-                };
+                let mut line = row.clone();
                 indent(&mut line, hints_left);
                 lines.push(line);
             }

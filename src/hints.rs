@@ -92,12 +92,6 @@ impl Hints {
             .collect();
         Self { rows, width }
     }
-
-    /// Whether there is nothing to show.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.rows.is_empty()
-    }
 }
 
 /// The command `name` means: Ruvi runs commands typed in any case (its

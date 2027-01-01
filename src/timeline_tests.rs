@@ -8,7 +8,7 @@ fn total_ms(frames: &[Frame]) -> u64 {
 
 #[test]
 fn the_animation_ends_with_the_lit_faceted_cursor_after_ruvi_and_love() {
-    let frames = frames(&Config::default(), false);
+    let frames = frames(&Config::default());
     let last = frames.last().unwrap();
     assert_eq!(last.ms, None, "the last frame stays for good");
     assert!(frames[..frames.len() - 1].iter().all(|f| f.ms.is_some()));
@@ -20,7 +20,7 @@ fn the_animation_ends_with_the_lit_faceted_cursor_after_ruvi_and_love() {
 #[test]
 fn the_name_starts_with_two_blinks_then_types_one_letter_per_type_ms() {
     let config = Config::default();
-    let frames = frames(&config, false);
+    let frames = frames(&config);
     let screens: Vec<(usize, Cursor, Option<u64>)> = frames
         .iter()
         .take(6)
@@ -42,7 +42,7 @@ fn the_name_starts_with_two_blinks_then_types_one_letter_per_type_ms() {
 #[test]
 fn the_v_shows_from_the_second_blink_on() {
     let config = Config::default();
-    let cursors: Vec<Cursor> = frames(&config, false)
+    let cursors: Vec<Cursor> = frames(&config)
         .iter()
         .filter(|f| f.screen.typed == NAME.len())
         .map(|f| f.screen.cursor)
@@ -62,7 +62,7 @@ fn the_v_shows_from_the_second_blink_on() {
 fn the_tagline_types_erases_and_stops_on_love() {
     let config = Config::default();
     let mut seen: Vec<String> = Vec::new();
-    for frame in frames(&config, false) {
+    for frame in frames(&config) {
         let text = frame.screen.tagline.unwrap();
         if seen.last() != Some(&text) {
             seen.push(text);
@@ -90,7 +90,7 @@ fn the_tagline_types_erases_and_stops_on_love() {
 #[test]
 fn the_tagline_waits_until_the_name_is_typed() {
     let config = Config::default();
-    let frames = frames(&config, false);
+    let frames = frames(&config);
     let first_letter = frames
         .iter()
         .position(|f| f.screen.tagline.as_deref() == Some("m"))
@@ -109,9 +109,9 @@ fn without_the_tagline_there_is_no_tagline_and_the_name_track_is_the_same() {
         tagline: false,
         ..Config::default()
     };
-    let frames_off = frames(&off, false);
+    let frames_off = frames(&off);
     assert!(frames_off.iter().all(|f| f.screen.tagline.is_none()));
-    let on: Vec<(usize, Cursor)> = frames(&Config::default(), false)
+    let on: Vec<(usize, Cursor)> = frames(&Config::default())
         .iter()
         .map(|f| (f.screen.typed, f.screen.cursor))
         .collect::<Vec<_>>()
@@ -135,41 +135,23 @@ fn timings_come_from_the_config() {
         tagline: false,
         ..Config::default()
     };
-    let frames = frames(&fast, false);
+    let frames = frames(&fast);
     // 2 blinks, the pause, 4 letters, then one plain blink (lit and dark).
     assert_eq!(total_ms(&frames), 167 * 2 + 5 + 10 * 4 + 167 * 2);
 }
 
 #[test]
-fn the_hints_show_up_immediately_on_frame_zero() {
-    let config = Config::default();
-    let frames = frames(&config, true);
-    assert!(frames.iter().all(|f| f.screen.hints));
-    assert_eq!(frames.last().unwrap().ms, None);
-}
-
-#[test]
-fn without_hints_no_frame_shows_them() {
-    assert!(
-        frames(&Config::default(), false)
-            .iter()
-            .all(|f| !f.screen.hints)
-    );
-}
-
-#[test]
-fn animate_false_returns_a_single_static_final_frame_with_hints() {
+fn animate_false_returns_a_single_static_final_frame() {
     let config = Config {
         animate: false,
         ..Config::default()
     };
-    let shown = frames(&config, true);
+    let shown = frames(&config);
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].ms, None);
     assert_eq!(shown[0].screen.typed, NAME.len());
     assert_eq!(shown[0].screen.cursor, Cursor::Faceted);
     assert_eq!(shown[0].screen.tagline.as_deref(), Some("made with love"));
-    assert!(shown[0].screen.hints);
 }
 
 #[test]
@@ -178,23 +160,21 @@ fn reduced_motion_returns_a_single_static_final_frame() {
         reduced_motion: true,
         ..Config::default()
     };
-    let shown = frames(&config, true);
+    let shown = frames(&config);
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].ms, None);
     assert_eq!(shown[0].screen.typed, NAME.len());
     assert_eq!(shown[0].screen.cursor, Cursor::Faceted);
     assert_eq!(shown[0].screen.tagline.as_deref(), Some("made with love"));
-    assert!(shown[0].screen.hints);
 
     let no_tagline = Config {
         tagline: false,
         ..config
     };
-    let hidden = frames(&no_tagline, false);
+    let hidden = frames(&no_tagline);
     assert_eq!(hidden.len(), 1);
     assert_eq!(hidden[0].ms, None);
     assert_eq!(hidden[0].screen.tagline, None);
-    assert!(!hidden[0].screen.hints);
 }
 
 #[test]
@@ -205,7 +185,7 @@ fn slow_configs_are_capped_at_five_seconds_and_end_on_the_final_frame() {
         tagline_hold_ms: 3_000,
         ..Config::default()
     };
-    let frames = frames(&slow, true);
+    let frames = frames(&slow);
     assert_eq!(total_ms(&frames), MAX_DURATION_MS);
     let last = frames.last().unwrap();
     assert_eq!(last.ms, None);
@@ -213,5 +193,4 @@ fn slow_configs_are_capped_at_five_seconds_and_end_on_the_final_frame() {
     assert_eq!(last.screen.typed, NAME.len());
     assert_eq!(last.screen.cursor, Cursor::Faceted);
     assert_eq!(last.screen.tagline.as_deref(), Some("made with love"));
-    assert!(last.screen.hints);
 }

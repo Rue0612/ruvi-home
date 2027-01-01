@@ -14,7 +14,6 @@ fn screen(typed: usize, cursor: Cursor) -> Screen {
         typed,
         cursor,
         tagline: Some("made with love".to_owned()),
-        hints: false,
     }
 }
 
@@ -146,22 +145,6 @@ fn width(line: &[Span]) -> usize {
 }
 
 #[test]
-fn hidden_hints_keep_the_same_size_so_nothing_moves() {
-    let hints = wide_hints();
-    let hidden = screen(4, Cursor::Hidden).lines(Style::Muted, &hints, None);
-    let shown = Screen {
-        hints: true,
-        ..screen(4, Cursor::Faceted)
-    }
-    .lines(Style::Muted, &hints, None);
-    assert_eq!(hidden.len(), shown.len());
-    let widest = |lines: &[Vec<Span>]| lines.iter().map(|l| width(l)).max();
-    assert_eq!(widest(&hidden), widest(&shown));
-    assert_eq!(text(hidden.last().unwrap()).trim(), "");
-    assert_eq!(text(shown.last().unwrap()), ":Packages  Manage packages");
-}
-
-#[test]
 fn the_icon_stays_centered_over_wider_hints() {
     let hints = wide_hints();
     let lines = screen(4, Cursor::Faceted).lines(Style::Muted, &hints, None);
@@ -190,10 +173,7 @@ fn compact_height_omits_tagline_first_then_hints_keeping_icon_and_name() {
         Style::Muted,
         80,
     );
-    let full = Screen {
-        hints: true,
-        ..screen(4, Cursor::Faceted)
-    };
+    let full = screen(4, Cursor::Faceted);
     // Full height: 10 (core) + 2 (tagline) + 3 (blank + 2 hints) = 15 lines.
     let all = full.lines(Style::Muted, &hints, Some(15));
     assert_eq!(all.len(), 15);

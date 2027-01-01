@@ -6,7 +6,7 @@
 //! few times (with the V from the second blink on) and then stays lit. The
 //! tagline track starts once the name is typed: `made by rue`, erased back to
 //! `made `, `with rust`, erased back to `made with `, then `love`, which
-//! stays. The command hints show up when the cursor stops blinking.
+//! stays. Command hints are static and appear immediately on frame 0.
 
 use crate::art::{Cursor, NAME, Screen};
 use crate::config::Config;
@@ -35,26 +35,19 @@ type Track<T> = Vec<(T, u64)>;
 /// Maximum total duration of the start animation, in milliseconds.
 const MAX_DURATION_MS: u64 = 5_000;
 
-/// Every frame of the animation; `hints` says whether there are command
-/// hints to show.
+/// Every frame of the animation.
 #[must_use]
-pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
+pub fn frames(config: &Config) -> Vec<Frame> {
     if !config.animate || config.reduced_motion {
         return vec![Frame {
-            screen: final_screen(config, hints),
+            screen: final_screen(config),
             ms: None,
         }];
     }
     let name = name_track(config);
-    let hints_track: Track<bool> = if hints {
-        vec![(true, 0)]
-    } else {
-        vec![(false, 0)]
-    };
     let typed_at = config.blink_ms * 2 + config.start_ms + config.type_ms * len_u64(NAME);
     let tagline = config.tagline.then(|| tagline_track(config, typed_at));
     let mut cuts: Vec<u64> = starts(&name);
-    cuts.extend(starts(&hints_track));
     if let Some(track) = &tagline {
         cuts.extend(starts(track));
     }
@@ -71,7 +64,6 @@ pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
             typed,
             cursor,
             tagline: tagline.as_ref().map(|t| state_at(t, at).clone()),
-            hints: *state_at(&hints_track, at),
         };
         let ms = if capped {
             let next = cuts
@@ -86,19 +78,18 @@ pub fn frames(config: &Config, hints: bool) -> Vec<Frame> {
         push_frame(&mut frames, screen, ms);
     }
     if capped {
-        push_frame(&mut frames, final_screen(config, hints), None);
+        push_frame(&mut frames, final_screen(config), None);
     }
     frames
 }
 
-fn final_screen(config: &Config, hints: bool) -> Screen {
+fn final_screen(config: &Config) -> Screen {
     Screen {
         typed: NAME.len(),
         cursor: Cursor::Faceted,
         tagline: config
             .tagline
             .then(|| TAGLINE[TAGLINE.len() - 1].to_owned()),
-        hints,
     }
 }
 
